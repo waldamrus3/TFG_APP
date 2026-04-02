@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Three.js Home Demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="hud">
+        <div class="panel">
+          <p class="eyebrow">Demo aislada</p>
+          <h1>Home 3D con avatares clicables</h1>
+          <p class="lead">
+            Esta prueba vive fuera del proyecto actual. Crea una lista y su
+            avatar aparecera en la escena 3D.
+          </p>
+
+          <div class="status-row">
+            <span class="status-dot"></span>
+            <span id="scene-status">Escena cargada</span>
+          </div>
+
+          <div class="controls">
+            <button id="reset-camera" type="button">Recentrar camara</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <p class="eyebrow">Nueva lista</p>
+          <form id="create-list-form" class="list-form">
+            <label class="field">
+              <span>Nombre</span>
+              <input id="input-name" name="name" type="text" required />
+            </label>
+            <label class="field">
+              <span>Descripcion</span>
+              <textarea id="input-description" name="description" rows="3"></textarea>
+            </label>
+            <label class="field">
+              <span>Color</span>
+              <input id="input-color" name="color" type="color" value="#ff8a65" />
+            </label>
+            <label class="field">
+              <span>Tareas, una por linea</span>
+              <textarea id="input-tasks" name="tasks" rows="4">Primera tarea
+Segunda tarea</textarea>
+            </label>
+            <button type="submit">Crear lista y avatar</button>
+          </form>
+        </div>
+
+        <div class="panel details-panel">
+          <p class="eyebrow">Lista seleccionada</p>
+          <h2 id="list-name">Ninguna</h2>
+          <p id="list-description">
+            Crea una lista o selecciona un avatar para ver una previsualizacion.
+          </p>
+
+          <div class="meta-grid">
+            <div class="meta-card">
+              <span class="meta-label">ID</span>
+              <strong id="list-id">-</strong>
+            </div>
+            <div class="meta-card">
+              <span class="meta-label">Tareas</span>
+              <strong id="list-count">-</strong>
+            </div>
+            <div class="meta-card">
+              <span class="meta-label">Color</span>
+              <strong id="list-color">-</strong>
+            </div>
+          </div>
+
+          <ul id="task-preview" class="task-preview">
+            <li>Todavia no hay listas creadas.</li>
+          </ul>
+        </div>
+      </aside>
+
+      <main class="scene-layout">
+        <div id="scene-container" aria-label="Escena 3D interactiva"></div>
+        <div class="hint">Arrastra para rotar, rueda para zoom, clic para abrir</div>
+        <section id="list-drawer" class="list-drawer" aria-hidden="true">
+          <div class="list-drawer__header">
+            <div>
+              <p class="eyebrow">Lista abierta</p>
+              <h3 id="drawer-title">Ninguna lista abierta</h3>
+            </div>
+            <button id="close-drawer" class="drawer-close" type="button">
+              Cerrar
+            </button>
+          </div>
+          <p id="drawer-description" class="list-drawer__description">
+            Pulsa un avatar para abrir sus tareas aqui.
+          </p>
+          <ul id="drawer-tasks" class="drawer-tasks">
+            <li>Esperando seleccion.</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
