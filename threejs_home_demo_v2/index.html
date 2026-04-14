@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Three.js Home Demo V2</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.161.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.161.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="sidebar">
+        <section class="panel">
+          <p class="eyebrow">Nueva lista</p>
+          <h1>Home 3D basada en tu app</h1>
+          <p class="copy">
+            Esta demo usa la estructura real de tu proyecto:
+            <code>TaskListItem</code> y <code>TaskItem</code>.
+          </p>
+
+          <form id="task-list-form" class="form">
+            <label class="field">
+              <span>name</span>
+              <input id="name" required type="text" />
+            </label>
+            <label class="field">
+              <span>description</span>
+              <textarea id="description" rows="3"></textarea>
+            </label>
+            <label class="field">
+              <span>color</span>
+              <input id="color" type="color" value="#ff8a65" />
+            </label>
+            <label class="field">
+              <span>container_type</span>
+              <select id="container_type">
+                <option value="task_list">task_list</option>
+                <option value="reminder">reminder</option>
+                <option value="notes">notes</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>tasks JSON</span>
+              <textarea id="tasks-json" rows="10">[
+  {
+    "title": "Sentadilla",
+    "description": "3 series de 10",
+    "color": "blue",
+    "completed": false,
+    "content": "Subir peso progresivamente",
+    "reminder_at": null,
+    "pos_x": 0,
+    "pos_y": 0,
+    "pos_z": 0
+  }
+]</textarea>
+            </label>
+            <button type="submit">Crear lista y avatar</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">Seleccion actual</p>
+          <div id="empty-state" class="empty-state">
+            Todavia no hay listas creadas.
+          </div>
+          <div id="list-details" class="details hidden">
+            <h2 id="detail-name">-</h2>
+            <p id="detail-description" class="copy"></p>
+            <div class="meta">
+              <div class="meta-item">
+                <span>ID</span>
+                <strong id="detail-id">-</strong>
+              </div>
+              <div class="meta-item">
+                <span>Tipo</span>
+                <strong id="detail-type">-</strong>
+              </div>
+              <div class="meta-item">
+                <span>Color</span>
+                <strong id="detail-color">-</strong>
+              </div>
+            </div>
+            <ul id="detail-tasks" class="task-list"></ul>
+          </div>
+        </section>
+      </aside>
+
+      <main class="scene-area">
+        <div id="scene-status" class="status">Crea una lista para generar su avatar</div>
+        <div id="scene-container"></div>
+      </main>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

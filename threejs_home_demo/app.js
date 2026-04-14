@@ -20,6 +20,7 @@ const createListForm = document.getElementById("create-list-form");
 const inputName = document.getElementById("input-name");
 const inputDescription = document.getElementById("input-description");
 const inputColor = document.getElementById("input-color");
+const inputContainerType = document.getElementById("input-container-type");
 const inputTasks = document.getElementById("input-tasks");
 
 const DEFAULT_MODEL_URL = "./assets/models/avatartest.glb";
@@ -107,51 +108,6 @@ function buildEnvironment() {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
-
-  const grid = new THREE.GridHelper(24, 24, 0x4dd0e1, 0x17404f);
-  grid.position.y = 0.02;
-  scene.add(grid);
-
-  const ringMaterial = new THREE.MeshBasicMaterial({
-    color: 0x17404f,
-    transparent: true,
-    opacity: 0.46,
-  });
-
-  for (let i = 0; i < 3; i += 1) {
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(3.8 + i * 2.7, 4.05 + i * 2.7, 90),
-      ringMaterial
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.01 + i * 0.002;
-    scene.add(ring);
-  }
-
-  const backArch = new THREE.Mesh(
-    new THREE.TorusGeometry(8.2, 0.18, 16, 90, Math.PI),
-    new THREE.MeshStandardMaterial({
-      color: 0x58cfff,
-      emissive: 0x1a5770,
-      metalness: 0.55,
-      roughness: 0.22,
-    })
-  );
-  backArch.position.set(0, 3.2, -5.5);
-  backArch.rotation.z = Math.PI;
-  scene.add(backArch);
-
-  const centerBeacon = new THREE.Mesh(
-    new THREE.BoxGeometry(0.6, 3.2, 0.6),
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: 0x66d9ff,
-      emissiveIntensity: 1.4,
-    })
-  );
-  centerBeacon.position.set(0, 1.6, 0);
-  centerBeacon.castShadow = true;
-  scene.add(centerBeacon);
 }
 
 async function buildAvatarArea() {
@@ -174,8 +130,6 @@ async function addAvatarToScene(taskList) {
 async function createAvatar(taskList) {
   const avatarGroup = new THREE.Group();
   avatarGroup.userData.taskList = taskList;
-
-  avatarGroup.add(createAvatarPlatform(taskList));
 
   let visualRoot = null;
   if (taskList.modelUrl) {
@@ -214,20 +168,35 @@ async function onCreateListSubmit(event) {
 
   const description = inputDescription.value.trim();
   const color = inputColor.value || "#ff8a65";
-  const tasks = inputTasks.value
-    .split(/\r?\n/)
-    .map((task) => task.trim())
-    .filter(Boolean);
+  const containerType = inputContainerType.value || "task_list";
+
+  const taskListId = taskLists.length + 1;
+  const tasks = parseTasksInput(inputTasks.value, taskListId, color);
 
   const taskList = {
-    id: taskLists.length + 1,
+    id: taskListId,
     name,
     description:
       description || "Lista creada desde la demo de home 3D con avatar dinamico.",
     color,
+    container_type: containerType,
     position: getNextAvatarPosition(taskLists.length),
     modelUrl: DEFAULT_MODEL_URL,
-    tasks: tasks.length > 0 ? tasks : ["Tarea inicial"],
+    tasks:
+      tasks.length > 0
+        ? tasks
+        : [
+            createTaskItem({
+              id: 1,
+              taskListId,
+              title: "Tarea inicial",
+              description: "",
+              color,
+              completed: false,
+              content: "",
+              reminderAt: null,
+            }),
+          ],
   };
 
   taskLists.push(taskList);
@@ -237,6 +206,7 @@ async function onCreateListSubmit(event) {
   sceneStatus.textContent = `Lista ${taskList.name} creada y avatar anadido a la escena`;
   createListForm.reset();
   inputColor.value = "#ff8a65";
+  inputContainerType.value = "task_list";
 }
 
 function getNextAvatarPosition(index) {
@@ -250,37 +220,6 @@ function getNextAvatarPosition(index) {
   };
 }
 
-function createAvatarPlatform(taskList) {
-  const platformGroup = new THREE.Group();
-
-  const platform = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.2, 1.45, 0.36, 32),
-    new THREE.MeshStandardMaterial({
-      color: 0x102733,
-      roughness: 0.55,
-      metalness: 0.2,
-    })
-  );
-  platform.receiveShadow = true;
-  platformGroup.add(platform);
-
-  const glowRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.1, 0.08, 12, 64),
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color(taskList.color),
-      emissive: new THREE.Color(taskList.color),
-      emissiveIntensity: 1.4,
-      metalness: 0.25,
-      roughness: 0.35,
-    })
-  );
-  glowRing.rotation.x = Math.PI / 2;
-  glowRing.position.y = 0.23;
-  platformGroup.add(glowRing);
-
-  return platformGroup;
-}
-
 async function loadAvatarModel(taskList) {
   const gltf = await gltfLoader.loadAsync(taskList.modelUrl);
   const model = gltf.scene;
@@ -291,7 +230,7 @@ async function loadAvatarModel(taskList) {
   const initialSize = new THREE.Vector3();
   initialBounds.getSize(initialSize);
   const maxSide = Math.max(initialSize.x, initialSize.y, initialSize.z) || 1;
-  const scale = 4.2 / maxSide;
+  const scale = 2.0 / maxSide;
 
   pivot.scale.setScalar(scale);
 
@@ -301,11 +240,7 @@ async function loadAvatarModel(taskList) {
   pivot.position.set(-center.x, 0, -center.z); 
 
   const groundedBounds = new THREE.Box3().setFromObject(pivot);
-  pivot.position.y = -groundedBounds.min.y + 0.2;
-
-  const finalBounds = new THREE.Box3().setFromObject(pivot);
-  const finalSize = new THREE.Vector3();
-  finalBounds.getSize(finalSize);
+  pivot.position.y = -groundedBounds.min.y + 2.8;
 
   model.traverse((child) => {
     if (!child.isMesh) {
@@ -330,27 +265,6 @@ async function loadAvatarModel(taskList) {
         material.needsUpdate = true;
       }
     });
-  });
-
-  const debugRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.25, 0.03, 10, 48),
-    new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.22,
-    })
-  );
-  debugRing.rotation.x = Math.PI / 2;
-  debugRing.position.y = 0.06;
-  pivot.add(debugRing);
-
-  console.info("Modelo cargado", {
-    url: taskList.modelUrl,
-    size: {
-      x: Number(finalSize.x.toFixed(3)),
-      y: Number(finalSize.y.toFixed(3)),
-      z: Number(finalSize.z.toFixed(3)),
-    },
   });
 
   return pivot;
@@ -497,7 +411,7 @@ function setSelectedList(taskList) {
   listName.textContent = taskList.name;
   listDescription.textContent = taskList.description;
   listId.textContent = String(taskList.id);
-  listCount.textContent = String(taskList.tasks.length);
+  listCount.textContent = `${taskList.tasks.length} (${taskList.container_type})`;
   listColor.textContent = taskList.color;
   renderTaskPreview(taskList.tasks);
   openDrawer(taskList);
@@ -535,12 +449,12 @@ function setSelectedList(taskList) {
 function openDrawer(taskList) {
   drawerTitle.textContent = taskList.name;
   drawerTitle.style.color = taskList.color;
-  drawerDescription.textContent = taskList.description;
+  drawerDescription.textContent = `${taskList.description} Tipo: ${taskList.container_type}`;
   drawerTasks.innerHTML = "";
 
   taskList.tasks.forEach((task) => {
     const item = document.createElement("li");
-    item.textContent = task;
+    item.innerHTML = formatTaskMarkup(task);
     drawerTasks.appendChild(item);
   });
 
@@ -579,9 +493,90 @@ function renderTaskPreview(tasks) {
   taskPreview.innerHTML = "";
   tasks.forEach((task) => {
     const item = document.createElement("li");
-    item.textContent = task;
+    item.innerHTML = formatTaskMarkup(task);
     taskPreview.appendChild(item);
   });
+}
+
+function parseTasksInput(rawValue, taskListId, fallbackColor) {
+  return rawValue
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line, index) => {
+      const [title = "", description = "", color = fallbackColor, completed = "false", content = "", reminderAt = ""] =
+        line.split("|").map((value) => value.trim());
+
+      return createTaskItem({
+        id: index + 1,
+        taskListId,
+        title: title || `Tarea ${index + 1}`,
+        description,
+        color: color || fallbackColor,
+        completed: completed.toLowerCase() === "true",
+        content,
+        reminderAt: reminderAt || null,
+      });
+    });
+}
+
+function createTaskItem({
+  id,
+  taskListId,
+  title,
+  description,
+  color,
+  completed,
+  content,
+  reminderAt,
+}) {
+  return {
+    id,
+    title,
+    description,
+    color,
+    completed,
+    content,
+    reminder_at: normalizeReminderAt(reminderAt),
+    pos_x: 0,
+    pos_y: 0,
+    pos_z: 0,
+    task_list_id: taskListId,
+  };
+}
+
+function formatTaskMarkup(task) {
+  const status = task.completed ? "completada" : "pendiente";
+  const reminder = task.reminder_at ? ` Recordatorio: ${task.reminder_at}.` : "";
+  const description = task.description ? `<div>${escapeHtml(task.description)}</div>` : "";
+  const content = task.content ? `<div>${escapeHtml(task.content)}</div>` : "";
+
+  return `
+    <strong>${escapeHtml(task.title)}</strong>
+    <span class="task-chip">${escapeHtml(task.color)}</span>
+    <span class="task-chip">${status}</span>
+    ${description}
+    ${content}
+    <div>pos: (${task.pos_x}, ${task.pos_y}, ${task.pos_z})${escapeHtml(reminder)}</div>
+  `;
+}
+
+function normalizeReminderAt(value) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\"", "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function onResize() {
@@ -595,11 +590,9 @@ function onResize() {
 function animate() {
   requestAnimationFrame(animate);
 
-  const elapsed = performance.now() * 0.001;
-  interactiveAvatars.forEach((avatar, index) => {
-    avatar.rotation.y = Math.sin(elapsed * 0.8 + index) * 0.18;
-    avatar.position.y =
-      (avatar.userData.baseY ?? 0) + Math.sin(elapsed * 1.4 + index * 0.7) * 0.08;
+  interactiveAvatars.forEach((avatar) => {
+    avatar.rotation.y = 0;
+    avatar.position.y = avatar.userData.baseY ?? 0;
   });
 
   controls.update();

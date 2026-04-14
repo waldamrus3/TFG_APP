@@ -51,9 +51,18 @@
               <input id="input-color" name="color" type="color" value="#ff8a65" />
             </label>
             <label class="field">
+              <span>Tipo de lista</span>
+              <select id="input-container-type" name="container_type">
+                <option value="task_list">task_list</option>
+                <option value="reminder">reminder</option>
+                <option value="notes">notes</option>
+              </select>
+            </label>
+            <label class="field">
               <span>Tareas, una por linea</span>
-              <textarea id="input-tasks" name="tasks" rows="4">Primera tarea
-Segunda tarea</textarea>
+              <small class="field-help">Formato: titulo|descripcion|color|completed|content|reminder_at</small>
+              <textarea id="input-tasks" name="tasks" rows="5">Sentadilla|3 series de 10|blue|false|Subir peso progresivamente|
+Peso muerto|Trabajo tecnico|green|false|Cuidar la espalda|</textarea>
             </label>
             <button type="submit">Crear lista y avatar</button>
           </form>

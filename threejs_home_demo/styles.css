@@ -133,8 +133,14 @@ button:hover {
   font-size: 0.88rem;
 }
 
+.field-help {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
 .field input,
-.field textarea {
+.field textarea,
+.field select {
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 14px;
@@ -151,6 +157,22 @@ button:hover {
 
 .field textarea {
   resize: vertical;
+}
+
+.task-preview li,
+.drawer-tasks li {
+  line-height: 1.45;
+}
+
+.task-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 0.75rem;
+  vertical-align: middle;
 }
 
 .meta-grid {
