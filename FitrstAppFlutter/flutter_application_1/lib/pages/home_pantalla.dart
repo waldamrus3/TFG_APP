@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/task_models.dart';
 import '../services/task_api_service.dart';
+import '../widgets/three_home_scene.dart';
 import 'login_pantalla.dart';
 
 class HomePage extends StatefulWidget {
@@ -18,6 +19,8 @@ class _HomePageState extends State<HomePage> {
   bool _isLoading = true;
   String? _errorMessage;
   List<TaskListItem> _taskLists = <TaskListItem>[];
+  int? _selectedTaskListId;
+  bool _isContainerDialogOpen = false;
 
   @override
   void initState() {
@@ -37,6 +40,12 @@ class _HomePageState extends State<HomePage> {
 
       setState(() {
         _taskLists = taskLists;
+        if (taskLists.isEmpty) {
+          _selectedTaskListId = null;
+        } else if (_selectedTaskListId == null ||
+            !taskLists.any((taskList) => taskList.id == _selectedTaskListId)) {
+          _selectedTaskListId = taskLists.first.id;
+        }
         _isLoading = false;
       });
     } catch (error) {
@@ -68,6 +77,33 @@ class _HomePageState extends State<HomePage> {
       }
     }
     return null;
+  }
+
+  void _selectTaskList(int id) {
+    if (_selectedTaskListId == id) return;
+    setState(() {
+      _selectedTaskListId = id;
+    });
+  }
+
+  Future<void> _handleContainerSelection(int id) async {
+    _selectTaskList(id);
+    final taskList = _findTaskListById(id);
+    if (taskList == null || _isContainerDialogOpen) return;
+
+    _isContainerDialogOpen = true;
+    await _showContainerDetailsDialog(taskList);
+    _isContainerDialogOpen = false;
+  }
+
+  List<TaskListItem> _orderedTaskLists() {
+    final taskLists = List<TaskListItem>.from(_taskLists);
+    taskLists.sort((a, b) {
+      if (a.id == _selectedTaskListId) return -1;
+      if (b.id == _selectedTaskListId) return 1;
+      return a.id.compareTo(b.id);
+    });
+    return taskLists;
   }
 
   String _containerTypeLabel(String containerType) {
@@ -789,223 +825,942 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _showContainerDetailsDialog(TaskListItem taskList) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF0E1830), Color(0xFF15233F)],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: _colorFromName(taskList.color).withValues(alpha: 0.55),
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x55000000),
+                  blurRadius: 32,
+                  offset: Offset(0, 24),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: _colorFromName(taskList.color),
+                      child: Icon(
+                        _containerIcon(taskList.containerType),
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            taskList.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "${_containerTypeLabel(taskList.containerType)} | ${taskList.tasks.length} elementos",
+                            style: const TextStyle(
+                              color: Color(0xFF9FB0D0),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ],
+                ),
+                if (taskList.description.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    taskList.description,
+                    style: const TextStyle(
+                      color: Color(0xFFD8E2F6),
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Expanded(
+                  child: taskList.tasks.isEmpty
+                      ? Center(
+                          child: Text(
+                            "Este contenedor aun no tiene contenido.",
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.72),
+                              fontSize: 16,
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: taskList.tasks.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final task = taskList.tasks[index];
+                            return _buildContainerDetailItem(taskList, task);
+                          },
+                        ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text(
+                        "Cerrar",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                    const Spacer(),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        _showTaskDialog(initialTaskListId: taskList.id);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _colorFromName(taskList.color),
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text("Nuevo elemento"),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showContainersOverviewDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final orderedTaskLists = _orderedTaskLists();
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 860, maxHeight: 760),
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: const Color(0xF0141C31),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 36,
+                  offset: Offset(0, 24),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "Contenedores",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            "Pulsa un avatar en la escena o gestiona aqui tus contenedores.",
+                            style: TextStyle(
+                              color: Color(0xFF9FB0D0),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Expanded(
+                  child: orderedTaskLists.isEmpty
+                      ? Center(
+                          child: Text(
+                            "Todavia no tienes contenedores.",
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.74),
+                              fontSize: 16,
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          children: orderedTaskLists.map(_buildContainerCard).toList(),
+                        ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text(
+                        "Cerrar",
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                    const Spacer(),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+                        _showListDialog();
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF4C8DFF),
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text("Nuevo contenedor"),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildContainerDetailItem(TaskListItem taskList, TaskItem task) {
+    if (taskList.containerType == "notes") {
+      final content = task.content.isEmpty ? task.title : task.content;
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Nota",
+              style: TextStyle(
+                color: Color(0xFF9FB0D0),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              content,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (taskList.containerType == "reminder") {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              task.title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              task.reminderAt == null
+                  ? "Sin fecha"
+                  : _formatDateTime(task.reminderAt!),
+              style: const TextStyle(
+                color: Color(0xFFFFB38A),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (task.description.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                task.description,
+                style: const TextStyle(
+                  color: Color(0xFFD8E2F6),
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            task.completed ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: task.completed ? const Color(0xFF67F2AA) : Colors.white70,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    decoration: task.completed ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                if (task.description.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    task.description,
+                    style: const TextStyle(
+                      color: Color(0xFFD8E2F6),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroPanel(int totalItems) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xCC13213B), Color(0xAA091223)],
+        ),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 30,
+            offset: Offset(0, 20),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Text(
+              "THREE HOME",
+              style: TextStyle(
+                color: Color(0xFF9AC7FF),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            "Tu espacio 3D para tareas, recordatorios y notas",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 30,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            "El fondo usa una escena Three.js inspirada en la home demo y representa tus contenedores en orbita.",
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.78),
+              fontSize: 15,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 24),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _buildMetricChip("Contenedores", _taskLists.length.toString()),
+              _buildMetricChip("Elementos", totalItems.toString()),
+              _buildMetricChip(
+                "Estado",
+                _isLoading ? "Cargando" : (_errorMessage == null ? "Activo" : "Error"),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricChip(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildManagementPanel() {
+    final orderedTaskLists = _orderedTaskLists();
+    final selectedTaskList = _selectedTaskListId == null
+        ? null
+        : _findTaskListById(_selectedTaskListId!);
+    final selectionSubtitle = selectedTaskList == null
+        ? "Gestiona lo que ves flotando en la escena"
+        : "Seleccionado: ${selectedTaskList.name}";
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xB0121729),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 26,
+            offset: Offset(0, 18),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Panel de control",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        selectionSubtitle,
+                        style: TextStyle(
+                          color: Color(0xFF9AA8C7),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: _loadTaskLists,
+                  tooltip: "Actualizar datos",
+                  icon: const Icon(Icons.sync_rounded, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0x26FFFFFF)),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _loadTaskLists,
+              child: ListView(
+                padding: const EdgeInsets.all(18),
+                children: [
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_errorMessage != null)
+                    _buildPanelMessage(
+                      icon: Icons.error_outline,
+                      title: "No se pudo cargar el entorno",
+                      body: _errorMessage!,
+                      actionLabel: "Reintentar",
+                      onPressed: _loadTaskLists,
+                    )
+                  else if (_taskLists.isEmpty)
+                    _buildPanelMessage(
+                      icon: Icons.wb_twilight_outlined,
+                      title: "Aun no hay elementos en orbita",
+                      body: "Crea tu primer contenedor y lo veras aparecer en el entorno 3D.",
+                      actionLabel: "Crear contenedor",
+                      onPressed: _showListDialog,
+                    )
+                  else
+                    ...orderedTaskLists.map(_buildContainerCard),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPanelMessage({
+    required IconData icon,
+    required String title,
+    required String body,
+    required String actionLabel,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 44, color: Colors.white70),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFFB7C0D8), height: 1.5),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF4C8DFF),
+              foregroundColor: Colors.white,
+            ),
+            child: Text(actionLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContainerCard(TaskListItem taskList) {
+    final isSelected = taskList.id == _selectedTaskListId;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: isSelected ? 0.12 : 0.06),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: _colorFromName(taskList.color).withValues(
+            alpha: isSelected ? 0.75 : 0.38,
+          ),
+        ),
+      ),
+      child: ExpansionTile(
+        key: ValueKey('container-${taskList.id}-$isSelected'),
+        initiallyExpanded: isSelected,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+        iconColor: Colors.white,
+        collapsedIconColor: Colors.white70,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        collapsedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        onExpansionChanged: (isExpanded) {
+          if (isExpanded) {
+            _selectTaskList(taskList.id);
+          }
+        },
+        leading: CircleAvatar(
+          backgroundColor: _colorFromName(taskList.color),
+          child: Icon(_containerIcon(taskList.containerType), color: Colors.white),
+        ),
+        title: Text(
+          taskList.name,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          "${_containerTypeLabel(taskList.containerType)} • ${taskList.tasks.length} items",
+          style: const TextStyle(color: Color(0xFF9FB0D0)),
+        ),
+        trailing: Wrap(
+          spacing: 2,
+          children: [
+            IconButton(
+              tooltip: "Nuevo elemento",
+              onPressed: () => _showTaskDialog(initialTaskListId: taskList.id),
+              icon: const Icon(Icons.add_task, color: Colors.white),
+            ),
+            IconButton(
+              tooltip: "Editar contenedor",
+              onPressed: () => _showListDialog(taskList: taskList),
+              icon: const Icon(Icons.edit_outlined, color: Colors.white),
+            ),
+            IconButton(
+              tooltip: "Eliminar contenedor",
+              onPressed: () => _deleteTaskList(taskList),
+              icon: const Icon(Icons.delete_outline, color: Colors.white),
+            ),
+          ],
+        ),
+        children: [
+          if (taskList.description.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  taskList.description,
+                  style: const TextStyle(color: Color(0xFFB7C0D8)),
+                ),
+              ),
+            ),
+          if (taskList.tasks.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                "Este ${_containerTypeLabel(taskList.containerType).toLowerCase()} aun no tiene contenido.",
+                style: const TextStyle(color: Color(0xFFD4DCF0)),
+              ),
+            )
+          else
+            ...taskList.tasks.map((task) => _buildTaskCard(taskList, task)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalItems = _taskLists.fold<int>(
       0,
       (sum, taskList) => sum + taskList.tasks.length,
     );
+    final selectedTaskList = _selectedTaskListId == null
+        ? null
+        : _findTaskListById(_selectedTaskListId!);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Mis contenedores"),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: "Actualizar",
-            onPressed: _loadTaskLists,
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: "Cerrar sesion",
-            onPressed: _cerrarSesion,
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showListDialog,
-        icon: const Icon(Icons.add_box_outlined),
-        label: const Text("Nuevo contenedor"),
-      ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFF7F1E8), Color(0xFFE4F2FF)],
-          ),
-        ),
-        child: RefreshIndicator(
-          onRefresh: _loadTaskLists,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "Organiza tareas, recordatorios y notas",
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      "Ahora tienes ${_taskLists.length} contenedores y $totalItems elementos en total.",
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Scaffold(
+          backgroundColor: const Color(0xFF050816),
+          extendBodyBehindAppBar: true,
+          appBar: AppBar(
+            title: const Text("Orbit Home"),
+            backgroundColor: Colors.black.withValues(alpha: 0.16),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.view_sidebar_outlined),
+                tooltip: "Ver contenedores",
+                onPressed: _showContainersOverviewDialog,
               ),
-              const SizedBox(height: 16),
-              if (_isLoading)
-                const Padding(
-                  padding: EdgeInsets.only(top: 48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_errorMessage != null)
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        _errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.redAccent),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _loadTaskLists,
-                        child: const Text("Reintentar"),
-                      ),
-                    ],
-                  ),
-                )
-              else if (_taskLists.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.inventory_2_outlined,
-                        size: 60,
-                        color: Colors.blueGrey,
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        "Todavia no tienes contenedores",
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        "Empieza creando una lista de tareas, un contenedor de recordatorios o un bloc de notas.",
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: _showListDialog,
-                        icon: const Icon(Icons.add),
-                        label: const Text("Crear primer contenedor"),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ..._taskLists.map(
-                  (taskList) => Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: _colorFromName(taskList.color).withValues(alpha: 0.35),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: ExpansionTile(
-                      tilePadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 8,
-                      ),
-                      childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      collapsedShape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      leading: CircleAvatar(
-                        backgroundColor: _colorFromName(taskList.color),
-                        child: Icon(
-                          _containerIcon(taskList.containerType),
-                          color: Colors.white,
-                        ),
-                      ),
-                      title: Text(
-                        taskList.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        "${_containerTypeLabel(taskList.containerType)}${taskList.description.isEmpty ? "" : " • ${taskList.description}"}",
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: "Nuevo elemento",
-                            onPressed: () => _showTaskDialog(
-                              initialTaskListId: taskList.id,
-                            ),
-                            icon: const Icon(Icons.add_task),
-                          ),
-                          IconButton(
-                            tooltip: "Editar contenedor",
-                            onPressed: () => _showListDialog(taskList: taskList),
-                            icon: const Icon(Icons.edit_outlined),
-                          ),
-                          IconButton(
-                            tooltip: "Eliminar contenedor",
-                            onPressed: () => _deleteTaskList(taskList),
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ],
-                      ),
-                      children: [
-                        if (taskList.tasks.isEmpty)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF7F7F7),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Text(
-                              "Este ${_containerTypeLabel(taskList.containerType).toLowerCase()} aun no tiene contenido.",
-                            ),
-                          )
-                        else
-                          ...taskList.tasks.map(
-                            (task) => _buildTaskCard(taskList, task),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+              IconButton(
+                icon: const Icon(Icons.logout),
+                tooltip: "Cerrar sesion",
+                onPressed: _cerrarSesion,
+              ),
             ],
           ),
-        ),
-      ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: _showListDialog,
+            backgroundColor: const Color(0xFF4C8DFF),
+            foregroundColor: Colors.white,
+            icon: const Icon(Icons.add_box_outlined),
+            label: const Text("Nuevo contenedor"),
+          ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: ThreeHomeScene(
+                  taskLists: _taskLists,
+                  selectedContainerId: _selectedTaskListId,
+                  onContainerSelected: (id) {
+                    _handleContainerSelection(id);
+                  },
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          const Color(0xFF030712).withValues(alpha: 0.30),
+                          const Color(0xFF06142C).withValues(alpha: 0.08),
+                          const Color(0xFF02040A).withValues(alpha: 0.36),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: [
+                          Container(
+                            width: constraints.maxWidth > 720 ? 420 : null,
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: const Color(0xAA091223),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.12),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "Entorno 3D",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  "Haz clic en un avatar para abrir su contenido. Arrastra para orbitar la camara y usa la rueda para zoom.",
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.76),
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xAA091223),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.12),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.account_tree_outlined,
+                                  color: Color(0xFF9AC7FF),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  "${_taskLists.length} contenedores",
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Text(
+                                  "$totalItems elementos",
+                                  style: const TextStyle(color: Color(0xFF9FB0D0)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (selectedTaskList != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _colorFromName(selectedTaskList.color)
+                                    .withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                  color: _colorFromName(selectedTaskList.color)
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _containerIcon(selectedTaskList.containerType),
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    selectedTaskList.name,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Align(
+                        alignment: Alignment.bottomLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xB0091120),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.10),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.auto_awesome,
+                                color: Color(0xFFFFB38A),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                _errorMessage == null
+                                    ? "Pulsa cualquier avatar para abrir su contenedor"
+                                    : _errorMessage!,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.86),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
