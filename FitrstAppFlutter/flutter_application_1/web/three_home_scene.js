@@ -264,6 +264,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.userData.baseAngle = position.angle;
     root.userData.radius = position.radius;
     root.userData.baseY = position.y;
+    root.userData.baseX = position.x;
+    root.userData.baseZ = position.z;
     root.userData.floatOffset = Math.random() * Math.PI * 2;
     root.userData.taskList = list;
 
@@ -328,6 +330,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.userData.label = label;
 
     root.position.set(position.x, position.y, position.z);
+    root.rotation.y = -position.angle + Math.PI / 2;
     root.traverse((child) => {
       child.userData.avatarRoot = root;
     });
@@ -468,20 +471,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     ensureSize(state);
 
     const time = performance.now() * 0.001;
-    state.core.rotation.x = time * 0.32;
-    state.core.rotation.y = time * 0.45;
-    state.core.position.y = 1.4 + Math.sin(time * 1.3) * 0.18;
-
     state.environment.ring.rotation.z = time * 0.12;
     state.starField.rotation.y = time * 0.018;
 
-    state.avatars.forEach((avatar, index) => {
-      const angle = avatar.userData.baseAngle + time * 0.13;
-      const radius = avatar.userData.radius;
-      avatar.position.x = Math.cos(angle) * radius;
-      avatar.position.z = Math.sin(angle) * radius * 0.62;
-      avatar.position.y = (avatar.userData.baseY || 0) + Math.sin(time * 1.6 + avatar.userData.floatOffset) * 0.2;
-      avatar.rotation.y = -angle + Math.PI / 2 + Math.sin(time * 0.4 + index) * 0.05;
+    state.avatars.forEach((avatar) => {
+      avatar.position.x = avatar.userData.baseX || 0;
+      avatar.position.y = avatar.userData.baseY || 0;
+      avatar.position.z = avatar.userData.baseZ || 0;
       if (avatar.userData.infoOrbit) {
         avatar.userData.infoOrbit.rotation.y = time * 0.6;
       }
@@ -555,21 +551,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const avatarGroup = new THREE.Group();
     scene.add(avatarGroup);
 
-    const core = new THREE.Mesh(
-      new THREE.TorusKnotGeometry(1.05, 0.28, 160, 24),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x6ea3ff,
-        emissive: 0x6ea3ff,
-        emissiveIntensity: 0.48,
-        metalness: 0.36,
-        roughness: 0.08,
-        transparent: true,
-        opacity: 0.92,
-        clearcoat: 1,
-      })
-    );
-    scene.add(core);
-
     const starField = createStarField();
     scene.add(starField);
     const environment = createEnvironment(scene);
@@ -583,7 +564,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       renderer,
       avatarGroup,
       avatars: [],
-      core,
       starField,
       environment,
       pointer: new THREE.Vector2(),
@@ -660,7 +640,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     state.host.removeEventListener('click', state.onClick);
 
     state.avatars.forEach((avatar) => disposeObject(avatar));
-    disposeObject(state.core);
     disposeObject(state.starField);
     disposeObject(state.environment.platform);
     disposeObject(state.environment.ring);
