@@ -6,6 +6,20 @@ import '../services/task_api_service.dart';
 import '../widgets/three_home_scene.dart';
 import 'login_pantalla.dart';
 
+class _ColorChoice {
+  const _ColorChoice({
+    required this.id,
+    required this.name,
+    required this.label,
+    required this.color,
+  });
+
+  final int id;
+  final String name;
+  final String label;
+  final Color color;
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -15,17 +29,60 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final TaskApiService _taskApiService = TaskApiService();
+  static const List<_ColorChoice> _fallbackColorChoices = <_ColorChoice>[
+    _ColorChoice(id: 1, name: "orange", label: "Naranja", color: Colors.orange),
+    _ColorChoice(id: 2, name: "blue", label: "Azul", color: Colors.blue),
+    _ColorChoice(id: 3, name: "red", label: "Rojo", color: Colors.red),
+    _ColorChoice(id: 4, name: "green", label: "Verde", color: Colors.green),
+    _ColorChoice(id: 5, name: "yellow", label: "Amarillo", color: Colors.amber),
+    _ColorChoice(id: 6, name: "purple", label: "Morado", color: Colors.purple),
+    _ColorChoice(id: 7, name: "teal", label: "Turquesa", color: Colors.teal),
+    _ColorChoice(id: 8, name: "pink", label: "Rosa", color: Colors.pink),
+    _ColorChoice(id: 9, name: "cyan", label: "Cian", color: Colors.cyan),
+    _ColorChoice(id: 10, name: "lime", label: "Lima", color: Colors.lime),
+    _ColorChoice(id: 11, name: "indigo", label: "Indigo", color: Colors.indigo),
+    _ColorChoice(id: 12, name: "brown", label: "Marron", color: Colors.brown),
+    _ColorChoice(id: 13, name: "gray", label: "Gris", color: Colors.blueGrey),
+    _ColorChoice(id: 14, name: "black", label: "Negro", color: Colors.black),
+  ];
 
   bool _isLoading = true;
   String? _errorMessage;
   List<TaskListItem> _taskLists = <TaskListItem>[];
+  List<_ColorChoice> _availableColors = _fallbackColorChoices;
   int? _selectedTaskListId;
   bool _isContainerDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
+    _loadColors();
     _loadTaskLists();
+  }
+
+  Future<void> _loadColors() async {
+    try {
+      final colors = await _taskApiService.fetchColors();
+      if (!mounted || colors.isEmpty) return;
+
+      setState(() {
+        _availableColors = colors
+            .map(
+              (color) => _ColorChoice(
+                id: color.id,
+                name: color.name,
+                label: _colorLabel(color.name),
+                color: _materialColorFromName(color.name),
+              ),
+            )
+            .toList();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _availableColors = _fallbackColorChoices;
+      });
+    }
   }
 
   Future<void> _loadTaskLists() async {
@@ -181,13 +238,117 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String _colorLabel(String value) {
+    switch (value.trim().toLowerCase()) {
+      case "red":
+        return "Rojo";
+      case "green":
+        return "Verde";
+      case "yellow":
+        return "Amarillo";
+      case "purple":
+        return "Morado";
+      case "teal":
+        return "Turquesa";
+      case "orange":
+        return "Naranja";
+      case "pink":
+        return "Rosa";
+      case "cyan":
+        return "Cian";
+      case "lime":
+        return "Lima";
+      case "indigo":
+        return "Indigo";
+      case "brown":
+        return "Marron";
+      case "gray":
+        return "Gris";
+      case "black":
+        return "Negro";
+      case "blue":
+      default:
+        return "Azul";
+    }
+  }
+
+  Color _materialColorFromName(String value) {
+    switch (value.trim().toLowerCase()) {
+      case "red":
+        return Colors.red;
+      case "green":
+        return Colors.green;
+      case "yellow":
+        return Colors.amber;
+      case "purple":
+        return Colors.purple;
+      case "teal":
+        return Colors.teal;
+      case "orange":
+        return Colors.orange;
+      case "pink":
+        return Colors.pink;
+      case "cyan":
+        return Colors.cyan;
+      case "lime":
+        return Colors.lime;
+      case "indigo":
+        return Colors.indigo;
+      case "brown":
+        return Colors.brown;
+      case "gray":
+        return Colors.blueGrey;
+      case "black":
+        return Colors.black;
+      case "blue":
+      default:
+        return Colors.blue;
+    }
+  }
+
+  _ColorChoice _colorChoiceById(int? colorId, {int fallbackId = 2}) {
+    if (colorId != null) {
+      for (final choice in _availableColors) {
+        if (choice.id == colorId) {
+          return choice;
+        }
+      }
+    }
+
+    for (final choice in _availableColors) {
+      if (choice.id == fallbackId) {
+        return choice;
+      }
+    }
+
+    return _availableColors.first;
+  }
+
+  Color _colorFromId(int? colorId, {int fallbackId = 2}) {
+    return _colorChoiceById(colorId, fallbackId: fallbackId).color;
+  }
+
+  String _hexFromColor(Color color) {
+    final rgb = color.toARGB32() & 0x00FFFFFF;
+    return "#${rgb.toRadixString(16).padLeft(6, "0")}";
+  }
+
+  Map<int, String> _sceneColorHexById() {
+    return {
+      for (final choice in _availableColors) choice.id: _hexFromColor(choice.color),
+    };
+  }
+
   Future<void> _showListDialog({TaskListItem? taskList}) async {
     final nameController = TextEditingController(text: taskList?.name ?? "");
     final descriptionController = TextEditingController(
       text: taskList?.description ?? "",
     );
-    final colorController = TextEditingController(text: taskList?.color ?? "orange");
     String selectedContainerType = taskList?.containerType ?? "task_list";
+    int selectedColorId = _colorChoiceById(
+      taskList?.colorId,
+      fallbackId: 1,
+    ).id;
     bool isSaving = false;
 
     await showDialog<void>(
@@ -214,9 +375,7 @@ class _HomePageState extends State<HomePage> {
                   await _taskApiService.createTaskList(
                     name: nameController.text.trim(),
                     description: descriptionController.text.trim(),
-                    color: colorController.text.trim().isEmpty
-                        ? "orange"
-                        : colorController.text.trim(),
+                    colorId: selectedColorId,
                     containerType: selectedContainerType,
                   );
                 } else {
@@ -224,9 +383,7 @@ class _HomePageState extends State<HomePage> {
                     id: taskList.id,
                     name: nameController.text.trim(),
                     description: descriptionController.text.trim(),
-                    color: colorController.text.trim().isEmpty
-                        ? "orange"
-                        : colorController.text.trim(),
+                    colorId: selectedColorId,
                     containerType: selectedContainerType,
                   );
                 }
@@ -291,12 +448,84 @@ class _HomePageState extends State<HomePage> {
                       decoration: const InputDecoration(labelText: "Descripcion"),
                     ),
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: colorController,
-                      decoration: const InputDecoration(
-                        labelText: "Color",
-                        hintText: "orange, blue, red...",
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        "Color del contenedor",
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      child: Builder(
+                        builder: (context) {
+                          final selectedChoice = _colorChoiceById(
+                            selectedColorId,
+                            fallbackId: 1,
+                          );
+                          return Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 14,
+                                backgroundColor: selectedChoice.color,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                selectedChoice.label,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      decoration: BoxDecoration(
+                        color: _colorChoiceById(
+                          selectedColorId,
+                          fallbackId: 1,
+                        ).color.withValues(
+                          alpha: 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: _colorChoiceById(
+                            selectedColorId,
+                            fallbackId: 1,
+                          ).color.withValues(
+                            alpha: 0.45,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: _availableColors.map((choice) {
+                        final isSelected = choice.id == selectedColorId;
+                        return ChoiceChip(
+                          label: Text(choice.label),
+                          selected: isSelected,
+                          avatar: CircleAvatar(
+                            radius: 10,
+                            backgroundColor: choice.color,
+                          ),
+                          selectedColor: choice.color.withValues(alpha: 0.22),
+                          side: BorderSide(
+                            color: isSelected
+                                ? choice.color
+                                : choice.color.withValues(alpha: 0.35),
+                          ),
+                          onSelected: isSaving
+                              ? null
+                              : (_) {
+                                  setDialogState(() {
+                                    selectedColorId = choice.id;
+                                  });
+                                },
+                        );
+                      }).toList(),
                     ),
                   ],
                 ),
@@ -324,11 +553,14 @@ class _HomePageState extends State<HomePage> {
   }) async {
     final titleController = TextEditingController(text: task?.title ?? "");
     final descriptionController = TextEditingController(text: task?.description ?? "");
-    final colorController = TextEditingController(text: task?.color ?? "blue");
     final noteContentController = TextEditingController(text: task?.content ?? "");
 
     bool completed = task?.completed ?? false;
     int selectedTaskListId = task?.taskListId ?? initialTaskListId;
+    int selectedColorId = _colorChoiceById(
+      task?.colorId,
+      fallbackId: 2,
+    ).id;
     DateTime? reminderAt = task?.reminderAt;
     bool isSaving = false;
 
@@ -387,9 +619,7 @@ class _HomePageState extends State<HomePage> {
                     taskListId: selectedTaskListId,
                     title: titleController.text.trim(),
                     description: descriptionController.text.trim(),
-                    color: colorController.text.trim().isEmpty
-                        ? "blue"
-                        : colorController.text.trim(),
+                    colorId: selectedColorId,
                     completed: completed,
                     content: noteContentController.text.trim(),
                     reminderAt: reminderAt,
@@ -400,9 +630,7 @@ class _HomePageState extends State<HomePage> {
                       id: task.id,
                       title: titleController.text.trim(),
                       description: descriptionController.text.trim(),
-                      color: colorController.text.trim().isEmpty
-                          ? "blue"
-                          : colorController.text.trim(),
+                      colorId: selectedColorId,
                       completed: completed,
                       content: noteContentController.text.trim(),
                       reminderAt: reminderAt,
@@ -520,12 +748,84 @@ class _HomePageState extends State<HomePage> {
                       const SizedBox(height: 12),
                     ],
                     if (selectedContainerType != "notes") ...[
-                      TextField(
-                        controller: colorController,
-                        decoration: const InputDecoration(
-                          labelText: "Color",
-                          hintText: "blue, green, red...",
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          selectedContainerType == "reminder"
+                              ? "Color del recordatorio"
+                              : "Color de la tarea",
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: _colorChoiceById(
+                            selectedColorId,
+                            fallbackId: 2,
+                          ).color.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: _colorChoiceById(
+                              selectedColorId,
+                              fallbackId: 2,
+                            ).color.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Builder(
+                          builder: (context) {
+                            final selectedChoice = _colorChoiceById(
+                              selectedColorId,
+                              fallbackId: 2,
+                            );
+                            return Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: selectedChoice.color,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  selectedChoice.label,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: _availableColors.map((choice) {
+                          final isSelected = choice.id == selectedColorId;
+                          return ChoiceChip(
+                            label: Text(choice.label),
+                            selected: isSelected,
+                            avatar: CircleAvatar(
+                              radius: 10,
+                              backgroundColor: choice.color,
+                            ),
+                            selectedColor: choice.color.withValues(alpha: 0.22),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? choice.color
+                                  : choice.color.withValues(alpha: 0.35),
+                            ),
+                            onSelected: isSaving
+                                ? null
+                                : (_) {
+                                    setDialogState(() {
+                                      selectedColorId = choice.id;
+                                    });
+                                  },
+                          );
+                        }).toList(),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -635,7 +935,7 @@ class _HomePageState extends State<HomePage> {
           id: task.id,
           title: task.title,
           description: task.description,
-          color: task.color,
+          colorId: task.colorId,
           completed: value,
           content: task.content,
           reminderAt: task.reminderAt,
@@ -652,28 +952,6 @@ class _HomePageState extends State<HomePage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString().replaceFirst("Exception: ", ""))),
       );
-    }
-  }
-
-  Color _colorFromName(String value) {
-    switch (value.trim().toLowerCase()) {
-      case "red":
-        return Colors.red;
-      case "green":
-        return Colors.green;
-      case "yellow":
-        return Colors.amber;
-      case "purple":
-        return Colors.purple;
-      case "teal":
-        return Colors.teal;
-      case "orange":
-        return Colors.orange;
-      case "pink":
-        return Colors.pink;
-      case "blue":
-      default:
-        return Colors.blue;
     }
   }
 
@@ -727,7 +1005,7 @@ class _HomePageState extends State<HomePage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.alarm, color: _colorFromName(task.color)),
+            Icon(Icons.alarm, color: _colorFromId(task.colorId, fallbackId: 2)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -843,7 +1121,8 @@ class _HomePageState extends State<HomePage> {
               ),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: _colorFromName(taskList.color).withValues(alpha: 0.55),
+                color: _colorFromId(taskList.colorId, fallbackId: 1)
+                    .withValues(alpha: 0.55),
               ),
               boxShadow: const [
                 BoxShadow(
@@ -860,7 +1139,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     CircleAvatar(
                       radius: 24,
-                      backgroundColor: _colorFromName(taskList.color),
+                      backgroundColor: _colorFromId(taskList.colorId, fallbackId: 1),
                       child: Icon(
                         _containerIcon(taskList.containerType),
                         color: Colors.white,
@@ -945,7 +1224,7 @@ class _HomePageState extends State<HomePage> {
                         _showTaskDialog(initialTaskListId: taskList.id);
                       },
                       style: FilledButton.styleFrom(
-                        backgroundColor: _colorFromName(taskList.color),
+                        backgroundColor: _colorFromId(taskList.colorId, fallbackId: 1),
                         foregroundColor: Colors.white,
                       ),
                       icon: const Icon(Icons.add),
@@ -1450,7 +1729,7 @@ class _HomePageState extends State<HomePage> {
         color: Colors.white.withValues(alpha: isSelected ? 0.12 : 0.06),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: _colorFromName(taskList.color).withValues(
+          color: _colorFromId(taskList.colorId, fallbackId: 1).withValues(
             alpha: isSelected ? 0.75 : 0.38,
           ),
         ),
@@ -1472,7 +1751,7 @@ class _HomePageState extends State<HomePage> {
           }
         },
         leading: CircleAvatar(
-          backgroundColor: _colorFromName(taskList.color),
+          backgroundColor: _colorFromId(taskList.colorId, fallbackId: 1),
           child: Icon(_containerIcon(taskList.containerType), color: Colors.white),
         ),
         title: Text(
@@ -1583,6 +1862,7 @@ class _HomePageState extends State<HomePage> {
               Positioned.fill(
                 child: ThreeHomeScene(
                   taskLists: _taskLists,
+                  colorHexById: _sceneColorHexById(),
                   selectedContainerId: _selectedTaskListId,
                   onContainerSelected: (id) {
                     _handleContainerSelection(id);
@@ -1690,12 +1970,16 @@ class _HomePageState extends State<HomePage> {
                                 vertical: 14,
                               ),
                               decoration: BoxDecoration(
-                                color: _colorFromName(selectedTaskList.color)
-                                    .withValues(alpha: 0.22),
+                                color: _colorFromId(
+                                  selectedTaskList.colorId,
+                                  fallbackId: 1,
+                                ).withValues(alpha: 0.22),
                                 borderRadius: BorderRadius.circular(22),
                                 border: Border.all(
-                                  color: _colorFromName(selectedTaskList.color)
-                                      .withValues(alpha: 0.55),
+                                  color: _colorFromId(
+                                    selectedTaskList.colorId,
+                                    fallbackId: 1,
+                                  ).withValues(alpha: 0.55),
                                 ),
                               ),
                               child: Row(

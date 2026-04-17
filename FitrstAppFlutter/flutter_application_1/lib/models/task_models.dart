@@ -1,9 +1,26 @@
+class ColorOption {
+  ColorOption({
+    required this.id,
+    required this.name,
+  });
+
+  final int id;
+  final String name;
+
+  factory ColorOption.fromJson(Map<String, dynamic> json) {
+    return ColorOption(
+      id: json["id"] as int,
+      name: (json["name"] ?? "") as String,
+    );
+  }
+}
+
 class TaskItem {
   TaskItem({
     required this.id,
     required this.title,
     required this.description,
-    required this.color,
+    required this.colorId,
     required this.completed,
     required this.content,
     required this.reminderAt,
@@ -16,7 +33,7 @@ class TaskItem {
   final int id;
   final String title;
   final String description;
-  final String color;
+  final int colorId;
   final bool completed;
   final String content;
   final DateTime? reminderAt;
@@ -30,7 +47,7 @@ class TaskItem {
       id: json["id"] as int,
       title: (json["title"] ?? "") as String,
       description: (json["description"] ?? "") as String,
-      color: (json["color"] ?? "blue") as String,
+      colorId: json["color_id"] as int? ?? 0,
       completed: (json["completed"] ?? false) as bool,
       content: (json["content"] ?? "") as String,
       reminderAt: json["reminder_at"] == null
@@ -50,7 +67,7 @@ class TaskItem {
       "pos_x": posX,
       "pos_y": posY,
       "pos_z": posZ,
-      "color": color,
+      "color_id": colorId,
       "completed": completed,
       "content": content,
       "reminder_at": reminderAt?.toIso8601String(),
@@ -64,7 +81,7 @@ class TaskListItem {
     required this.id,
     required this.name,
     required this.description,
-    required this.color,
+    required this.colorId,
     required this.containerType,
     required this.tasks,
   });
@@ -72,7 +89,7 @@ class TaskListItem {
   final int id;
   final String name;
   final String description;
-  final String color;
+  final int colorId;
   final String containerType;
   final List<TaskItem> tasks;
 
@@ -87,7 +104,7 @@ class TaskListItem {
       id: json["id"] as int,
       name: (json["name"] ?? "") as String,
       description: (json["description"] ?? "") as String,
-      color: (json["color"] ?? "orange") as String,
+      colorId: json["color_id"] as int? ?? 0,
       containerType: (json["container_type"] ?? "task_list") as String,
       tasks: tasks,
     );

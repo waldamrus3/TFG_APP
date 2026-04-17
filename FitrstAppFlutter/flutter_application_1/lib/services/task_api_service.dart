@@ -53,10 +53,27 @@ class TaskApiService {
       ..sort((a, b) => a.id.compareTo(b.id));
   }
 
+  Future<List<ColorOption>> fetchColors() async {
+    final response = await http.get(
+      Uri.parse("${ApiConfig.baseUrl}/colors"),
+      headers: await _authorizedHeaders(),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(_parseError(response));
+    }
+
+    final data = jsonDecode(response.body) as List<dynamic>;
+    return data
+        .map((item) => ColorOption.fromJson(item as Map<String, dynamic>))
+        .toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+  }
+
   Future<void> createTaskList({
     required String name,
     required String description,
-    required String color,
+    required int colorId,
     required String containerType,
   }) async {
     final response = await http.post(
@@ -65,7 +82,7 @@ class TaskApiService {
       body: jsonEncode({
         "name": name,
         "description": description,
-        "color": color,
+        "color_id": colorId,
         "container_type": containerType,
       }),
     );
@@ -79,7 +96,7 @@ class TaskApiService {
     required int id,
     required String name,
     required String description,
-    required String color,
+    required int colorId,
     required String containerType,
   }) async {
     final response = await http.put(
@@ -88,7 +105,7 @@ class TaskApiService {
       body: jsonEncode({
         "name": name,
         "description": description,
-        "color": color,
+        "color_id": colorId,
         "container_type": containerType,
       }),
     );
@@ -113,7 +130,7 @@ class TaskApiService {
     required int taskListId,
     required String title,
     required String description,
-    required String color,
+    required int colorId,
     required bool completed,
     required String content,
     required DateTime? reminderAt,
@@ -127,7 +144,7 @@ class TaskApiService {
         "pos_x": 0,
         "pos_y": 0,
         "pos_z": 0,
-        "color": color,
+        "color_id": colorId,
         "completed": completed,
         "content": content,
         "reminder_at": reminderAt?.toIso8601String(),

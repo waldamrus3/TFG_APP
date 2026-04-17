@@ -1,16 +1,21 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import selectinload
 
-from app.db.models import TaskDB, TaskListDB
+from app.db.color_catalog import DEFAULT_TASK_COLOR, DEFAULT_TASK_LIST_COLOR
+from app.db.models import ColorDB, TaskDB, TaskListDB
 from app.schemas.schemas import PositionUpdate, TaskCreate, TaskListCreate
 
 
 def get_tasks_by_user(db: Session, user_id: int) -> list[TaskDB]:
-    return (
-        db.query(TaskDB)
-        .filter(TaskDB.owner_id == user_id)
-        .order_by(TaskDB.id.asc())
+    return list(
+        db.execute(
+            select(TaskDB)
+            .options(selectinload(TaskDB.color_entry))
+            .where(TaskDB.owner_id == user_id)
+            .order_by(TaskDB.id.asc())
+        )
+        .scalars()
         .all()
     )
 
@@ -19,7 +24,10 @@ def get_task_lists_by_user(db: Session, user_id: int) -> list[TaskListDB]:
     return (
         db.execute(
             select(TaskListDB)
-            .options(selectinload(TaskListDB.tasks))
+            .options(
+                selectinload(TaskListDB.color_entry),
+                selectinload(TaskListDB.tasks).selectinload(TaskDB.color_entry),
+            )
             .where(TaskListDB.owner_id == user_id)
             .order_by(TaskListDB.id.asc())
         )
@@ -33,7 +41,10 @@ def get_task_list_by_id(db: Session, task_list_id: int, user_id: int) -> TaskLis
     return (
         db.execute(
             select(TaskListDB)
-            .options(selectinload(TaskListDB.tasks))
+            .options(
+                selectinload(TaskListDB.color_entry),
+                selectinload(TaskListDB.tasks).selectinload(TaskDB.color_entry),
+            )
             .where(TaskListDB.id == task_list_id, TaskListDB.owner_id == user_id)
         )
         .scalars()
@@ -54,7 +65,7 @@ def get_or_create_default_task_list(db: Session, user_id: int) -> TaskListDB:
     default_list = TaskListDB(
         name="Mis tareas",
         description="Lista creada automaticamente para tareas existentes",
-        color="orange",
+        color_id=get_color_by_name_or_raise(db, DEFAULT_TASK_LIST_COLOR).id,
         container_type="task_list",
         owner_id=user_id,
     )
@@ -65,7 +76,17 @@ def get_or_create_default_task_list(db: Session, user_id: int) -> TaskListDB:
 
 
 def create_task_list(db: Session, task_list: TaskListCreate, user_id: int) -> TaskListDB:
-    new_task_list = TaskListDB(**task_list.model_dump(), owner_id=user_id)
+    color = resolve_color(
+        db,
+        color_id=task_list.color_id,
+        default_name=DEFAULT_TASK_LIST_COLOR,
+    )
+    payload = task_list.model_dump(exclude={"color_id"})
+    new_task_list = TaskListDB(
+        **payload,
+        color_id=color.id,
+        owner_id=user_id,
+    )
     db.add(new_task_list)
     db.commit()
     db.refresh(new_task_list)
@@ -77,8 +98,15 @@ def update_task_list(
     db_task_list: TaskListDB,
     task_list: TaskListCreate,
 ) -> TaskListDB:
-    for field, value in task_list.model_dump().items():
+    color = resolve_color(
+        db,
+        color_id=task_list.color_id,
+        default_name=DEFAULT_TASK_LIST_COLOR,
+    )
+    payload = task_list.model_dump(exclude={"color_id"})
+    for field, value in payload.items():
         setattr(db_task_list, field, value)
+    db_task_list.color_id = color.id
 
     db.commit()
     db.refresh(db_task_list)
@@ -92,8 +120,12 @@ def delete_task_list(db: Session, db_task_list: TaskListDB) -> None:
 
 def get_task_by_id(db: Session, task_id: int, user_id: int) -> TaskDB | None:
     return (
-        db.query(TaskDB)
-        .filter(TaskDB.id == task_id, TaskDB.owner_id == user_id)
+        db.execute(
+            select(TaskDB)
+            .options(selectinload(TaskDB.color_entry))
+            .where(TaskDB.id == task_id, TaskDB.owner_id == user_id)
+        )
+        .scalars()
         .first()
     )
 
@@ -103,7 +135,11 @@ def create_task(db: Session, task: TaskCreate, user_id: int, task_list_id: int) 
     if task_list is None:
         raise ValueError("Lista no encontrada")
 
-    task_data = _normalize_task_payload(task, task_list.container_type)
+    task_data = _normalize_task_payload(
+        db,
+        task,
+        task_list.container_type,
+    )
     new_task = TaskDB(
         **task_data,
         owner_id=user_id,
@@ -120,7 +156,7 @@ def update_task(db: Session, db_task: TaskDB, task: TaskCreate, task_list_id: in
     if task_list is None:
         raise ValueError("Lista no encontrada")
 
-    for field, value in _normalize_task_payload(task, task_list.container_type).items():
+    for field, value in _normalize_task_payload(db, task, task_list.container_type).items():
         setattr(db_task, field, value)
     db_task.task_list_id = task_list_id
 
@@ -147,8 +183,57 @@ def delete_task(db: Session, db_task: TaskDB) -> None:
     db.commit()
 
 
-def _normalize_task_payload(task: TaskCreate, container_type: str) -> dict:
+def list_colors(db: Session) -> list[ColorDB]:
+    return list(
+        db.execute(select(ColorDB).order_by(ColorDB.id.asc())).scalars().all()
+    )
+
+
+def get_color_by_id(db: Session, color_id: int) -> ColorDB | None:
+    return db.get(ColorDB, color_id)
+
+
+def get_color_by_name(db: Session, color_name: str) -> ColorDB | None:
+    normalized_name = color_name.strip().lower()
+    return (
+        db.execute(
+            select(ColorDB).where(func.lower(ColorDB.name) == normalized_name)
+        )
+        .scalars()
+        .first()
+    )
+
+
+def get_color_by_name_or_raise(db: Session, color_name: str) -> ColorDB:
+    color = get_color_by_name(db, color_name)
+    if color is None:
+        raise ValueError(f"Color no valido: {color_name}")
+    return color
+
+
+def resolve_color(
+    db: Session,
+    *,
+    color_id: int | None,
+    default_name: str,
+) -> ColorDB:
+    if color_id is not None:
+        color = get_color_by_id(db, color_id)
+        if color is None:
+            raise ValueError("Color no encontrado")
+        return color
+
+    return get_color_by_name_or_raise(db, default_name)
+
+
+def _normalize_task_payload(db: Session, task: TaskCreate, container_type: str) -> dict:
+    resolved_color = resolve_color(
+        db,
+        color_id=task.color_id,
+        default_name=DEFAULT_TASK_COLOR,
+    )
     task_data = task.model_dump(exclude={"task_list_id"})
+    task_data["color_id"] = resolved_color.id
     task_data["title"] = task_data["title"].strip()
     task_data["description"] = task_data["description"].strip()
     task_data["content"] = task_data["content"].strip()

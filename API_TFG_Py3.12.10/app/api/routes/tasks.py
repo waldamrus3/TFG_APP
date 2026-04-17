@@ -12,6 +12,7 @@ from app.crud.task import (
     get_task_list_by_id,
     get_task_lists_by_user,
     get_tasks_by_user,
+    list_colors,
     update_task,
     update_task_list,
     update_task_position,
@@ -19,6 +20,7 @@ from app.crud.task import (
 from app.db.database import get_db
 from app.db.models import UserDB
 from app.schemas.schemas import (
+    ColorResponse,
     PositionUpdate,
     TaskCreate,
     TaskListCreate,
@@ -28,6 +30,11 @@ from app.schemas.schemas import (
 )
 
 router = APIRouter(tags=["tasks"])
+
+
+@router.get("/colors", response_model=list[ColorResponse])
+def read_colors(db: Session = Depends(get_db)) -> list[ColorResponse]:
+    return list_colors(db)
 
 
 @router.get("/task-lists", response_model=list[TaskListResponse])
@@ -44,7 +51,10 @@ def create_task_list_endpoint(
     current_user: UserDB = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TaskListResponse:
-    return create_task_list(db, task_list, current_user.id)
+    try:
+        return create_task_list(db, task_list, current_user.id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.put("/task-lists/{task_list_id}", response_model=TaskListResponse)
@@ -58,7 +68,10 @@ def update_task_list_endpoint(
     if db_task_list is None:
         raise HTTPException(status_code=404, detail="Lista no encontrada")
 
-    return update_task_list(db, db_task_list, updated_task_list)
+    try:
+        return update_task_list(db, db_task_list, updated_task_list)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.delete("/task-lists/{task_list_id}")

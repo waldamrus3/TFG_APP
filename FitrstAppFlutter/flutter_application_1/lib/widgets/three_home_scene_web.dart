@@ -14,11 +14,13 @@ class ThreeHomeScene extends StatefulWidget {
   const ThreeHomeScene({
     super.key,
     required this.taskLists,
+    required this.colorHexById,
     this.selectedContainerId,
     this.onContainerSelected,
   });
 
   final List<TaskListItem> taskLists;
+  final Map<int, String> colorHexById;
   final int? selectedContainerId;
   final ValueChanged<int>? onContainerSelected;
 
@@ -145,7 +147,10 @@ class _ThreeHomeSceneState extends State<ThreeHomeScene> {
               'id': taskList.id,
               'name': taskList.name,
               'description': taskList.description,
-              'color': taskList.color,
+              'colorId': taskList.colorId,
+              'colorHex': widget.colorHexById[taskList.colorId] ??
+                  widget.colorHexById[2] ??
+                  '#69a8ff',
               'containerType': taskList.containerType,
               'tasks': taskList.tasks
                   .map(

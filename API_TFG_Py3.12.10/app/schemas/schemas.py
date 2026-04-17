@@ -35,13 +35,20 @@ class MessageResponse(BaseModel):
     message: str
 
 
+class ColorResponse(BaseModel):
+    id: int
+    name: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class TaskBase(BaseModel):
     title: str = Field(default="", max_length=255)
     description: str = Field(default="", max_length=500)
     pos_x: float = 0.0
     pos_y: float = 0.0
     pos_z: float = 0.0
-    color: str = Field(default="blue", max_length=50)
+    color_id: int | None = None
     completed: bool = False
     reminder_at: datetime | None = None
     content: str = Field(default="", max_length=4000)
@@ -56,11 +63,12 @@ class TaskBase(BaseModel):
 
 
 class TaskCreate(TaskBase):
-    pass
+    model_config = ConfigDict(extra="forbid")
 
 
 class TaskResponse(TaskBase):
     id: int
+    color: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -68,16 +76,17 @@ class TaskResponse(TaskBase):
 class TaskListBase(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str = Field(default="", max_length=500)
-    color: str = Field(default="orange", max_length=50)
+    color_id: int | None = None
     container_type: Literal["task_list", "reminder", "notes"] = "task_list"
 
 
 class TaskListCreate(TaskListBase):
-    pass
+    model_config = ConfigDict(extra="forbid")
 
 
 class TaskListResponse(TaskListBase):
     id: int
+    color: str
     tasks: list[TaskResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
