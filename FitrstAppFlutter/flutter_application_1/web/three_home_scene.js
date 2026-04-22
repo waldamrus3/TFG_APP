@@ -6,7 +6,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 (() => {
   const scenes = new Map();
   const MODEL_URL = 'models/avatartest.glb';
-  const ENVIRONMENT_MODEL_URL = 'models/cabin_woods_copy.glb';
+  const ENVIRONMENT_MODEL_URL = 'models/bosqueBlanco.glb';
   let avatarTemplatePromise = null;
   let environmentTemplatePromise = null;
 
