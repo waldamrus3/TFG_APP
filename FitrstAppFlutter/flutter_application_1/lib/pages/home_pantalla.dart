@@ -223,7 +223,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: selectedContainerType,
+                      initialValue: selectedContainerType,
                       decoration: const InputDecoration(labelText: "Tipo"),
                       items: const [
                         DropdownMenuItem<String>(
@@ -406,7 +406,7 @@ class _HomePageState extends State<HomePage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<int>(
-                      value: selectedTaskListId,
+                      initialValue: selectedTaskListId,
                       decoration: const InputDecoration(labelText: "Contenedor"),
                       items: _taskLists
                           .map(

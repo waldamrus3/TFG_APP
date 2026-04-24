@@ -1,4 +1,5 @@
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.core.config import settings
@@ -14,6 +15,10 @@ Base = declarative_base()
 
 
 def ensure_schema() -> None:
+    from app.db import models  # noqa: F401
+
+    _ensure_mysql_database_exists()
+
     try:
         Base.metadata.create_all(bind=engine)
     except RuntimeError as exc:
@@ -86,6 +91,52 @@ def ensure_schema() -> None:
                 )
 
     migrate_existing_tasks_to_lists()
+
+
+def _ensure_mysql_database_exists() -> None:
+    if not settings.database_url.startswith("mysql"):
+        return
+
+    database_url = make_url(settings.database_url)
+    database_name = database_url.database
+
+    if not database_name:
+        return
+
+    if not _is_safe_mysql_identifier(database_name):
+        raise RuntimeError(
+            "The MySQL database name in DATABASE_URL contains unsupported characters. "
+            "Use only letters, numbers, '_' or '$'."
+        )
+
+    admin_engine = create_engine(
+        database_url.set(database=""),
+        pool_pre_ping=True,
+    )
+
+    try:
+        with admin_engine.begin() as connection:
+            connection.execute(
+                text(
+                    f"CREATE DATABASE IF NOT EXISTS `{database_name}` "
+                    "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                )
+            )
+    except RuntimeError as exc:
+        if "cryptography" in str(exc):
+            raise RuntimeError(
+                "MySQL requires the 'cryptography' package when the server uses "
+                "'caching_sha2_password' or 'sha256_password'. "
+                "Install dependencies with 'pip install -r requirements.txt' "
+                "or install 'cryptography' in the active virtual environment."
+            ) from exc
+        raise
+    finally:
+        admin_engine.dispose()
+
+
+def _is_safe_mysql_identifier(value: str) -> bool:
+    return all(character.isalnum() or character in {"_", "$"} for character in value)
 
 
 def _get_missing_task_column_statements(

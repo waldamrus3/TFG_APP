@@ -31,11 +31,20 @@ API_TFG_PY3.12.10/
 ├── README.md
 └── venv/
 
+CREAR ENTORNO VIRTUAL:
+
+-> cd c:\Users\accPc\Desktop\TFG_APP\API_TFG_Py3.12.10
+    
+    - Ejecutar el siguiente comando: python -m venv venv 
 
 ACTIVAR ENTORNO PYTHON:
 
 -> cd c:\Users\accPc\Desktop\TFG_APP\API_TFG_Py3.12.10
 >> .\venv\Scripts\Activate.ps1
+
+INSTALACIÓN DEPENDENCIAS:
+
+-> pip install -r requirements.txt
 
 ENCENDER API:
 
@@ -49,7 +58,9 @@ arrancar con un error parecido a:
 
 `RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods`
 
-Instalacion:
+Además, al iniciar la API se intentará crear automáticamente la base de datos
+indicada en `DATABASE_URL` si no existe todavía. El usuario configurado en MySQL
+debe tener permisos para `CREATE DATABASE`.
 
--> pip install -r requirements.txt
+
 
