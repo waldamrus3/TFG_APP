@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api.dart';
+import '../widgets/interactive_hover_button.dart';
 
 class RegistroPage extends StatefulWidget {
   const RegistroPage({super.key});
@@ -287,27 +288,19 @@ class _RegistroPageState extends State<RegistroPage> {
                         Column(
                           children: [
                             Container(
-                              width: 110,
-                              height: 110,
+                              width: 200,
+                              height: 200,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(28),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    _primaryColor.withValues(alpha: 0.18),
-                                    _inputFillColor,
-                                  ],
-                                ),
-                                border: Border.all(
-                                  color: _primaryColor.withValues(alpha: 0.18),
-                                ),
+                                color: Colors.transparent,
                               ),
-                              child: Center(
-                                child: Icon(
-                                  Icons.person_add_alt_1_rounded,
-                                  size: 62,
-                                  color: _primaryColor,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(28),
+                                child: Image.asset(
+                                  "assets/logo_1_color.png",
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  fit: BoxFit.cover,
                                 ),
                               ),
                             ),
@@ -383,39 +376,13 @@ class _RegistroPageState extends State<RegistroPage> {
                         const SizedBox(height: 18),
                         SizedBox(
                           width: double.infinity,
-                          child: ElevatedButton(
+                          child: InteractiveHoverButton(
+                            label: "Crear cuenta",
                             onPressed: isLoading ? null : registrarse,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _primaryColor,
-                              disabledBackgroundColor: _primaryColor.withValues(alpha: 0.6),
-                              foregroundColor: isDarkMode ? const Color(0xFF171614) : Colors.white,
-                              elevation: 0,
-                              shadowColor: _primaryColor.withValues(alpha: 0.22),
-                              padding: const EdgeInsets.symmetric(vertical: 18),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ).copyWith(
-                              overlayColor: WidgetStatePropertyAll(
-                                _primaryHoverColor.withValues(alpha: 0.12),
-                              ),
-                            ),
-                            child: isLoading
-                                ? const SizedBox(
-                                    height: 22,
-                                    width: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text(
-                                    "Crear cuenta",
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                            isLoading: isLoading,
+                            backgroundColor: _primaryColor,
+                            hoverColor: _primaryHoverColor,
+                            foregroundColor: isDarkMode ? const Color(0xFF171614) : Colors.white,
                           ),
                         ),
                         const SizedBox(height: 18),
