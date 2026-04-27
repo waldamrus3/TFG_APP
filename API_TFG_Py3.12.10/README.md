@@ -31,6 +31,9 @@ API_TFG_PY3.12.10/
 ├── README.md
 └── venv/
 
+CREAR ENTORNO VIRTUAL PYTHON:
+
+-> python -m venv venv
 
 ACTIVAR ENTORNO PYTHON:
 
