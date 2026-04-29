@@ -56,3 +56,7 @@ Instalacion:
 
 -> pip install -r requirements.txt
 
+EN CASO DE PROBLEMAS DE COMPATIBILIDAD DE LIBRERIAS / DEPENDENCIAS
+
+pip uninstall bcrypt passlib -y
+pip install "passlib==1.7.4" "bcrypt==4.0.1"

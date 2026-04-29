@@ -678,7 +678,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       frame: 0,
       rebuildToken: 0,
       selectedContainerId: null,
+      interactionBlocked: false,
       onPointerMove(event) {
+        if (state.interactionBlocked) {
+          host.style.cursor = 'default';
+          return;
+        }
         const rect = host.getBoundingClientRect();
         state.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         state.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -690,8 +695,20 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         host.style.cursor = 'default';
       },
       onClick() {
+        if (state.interactionBlocked) {
+          return;
+        }
         const avatar = pickAvatarRoot(state);
         if (!avatar) {
+          state.selectedContainerId = null;
+          window.dispatchEvent(
+            new CustomEvent('three-home-select', {
+              detail: {
+                hostId: state.hostId,
+                containerId: null,
+              },
+            })
+          );
           return;
         }
 
@@ -742,6 +759,18 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     rebuildScene(state, lists);
   }
 
+  function setInteractionBlocked(hostId, blocked) {
+    const state = scenes.get(hostId);
+    if (!state) {
+      return;
+    }
+
+    state.interactionBlocked = Boolean(blocked);
+    if (state.interactionBlocked) {
+      state.host.style.cursor = 'default';
+    }
+  }
+
   function dispose(hostId) {
     const state = scenes.get(hostId);
     if (!state) {
@@ -769,6 +798,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   window.threeHomeScene = {
     init,
     update,
+    setInteractionBlocked,
     dispose,
   };
 })();

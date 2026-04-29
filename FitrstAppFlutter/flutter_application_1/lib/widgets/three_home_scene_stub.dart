@@ -9,12 +9,14 @@ class ThreeHomeScene extends StatelessWidget {
     required this.colorHexById,
     this.selectedContainerId,
     this.onContainerSelected,
+    this.interactionBlocked = false,
   });
 
   final List<TaskListItem> taskLists;
   final Map<int, String> colorHexById;
   final int? selectedContainerId;
-  final ValueChanged<int>? onContainerSelected;
+  final ValueChanged<int?>? onContainerSelected;
+  final bool interactionBlocked;
 
   @override
   Widget build(BuildContext context) {

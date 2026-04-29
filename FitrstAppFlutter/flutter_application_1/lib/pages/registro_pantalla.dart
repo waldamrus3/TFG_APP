@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../auth_theme_controller.dart';
 import '../config/api.dart';
 
 class RegistroPage extends StatefulWidget {
@@ -14,39 +14,13 @@ class RegistroPage extends StatefulWidget {
 }
 
 class _RegistroPageState extends State<RegistroPage> {
-  static const String _themePreferenceKey = "auth_dark_mode";
-
   final TextEditingController userController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passController = TextEditingController();
 
   bool isLoading = false;
-  bool isDarkMode = false;
   String? errorMessage;
   String? successMessage;
-
-  Color get _backgroundStart =>
-      isDarkMode ? const Color(0xFF171614) : const Color(0xFFF7F6F2);
-  Color get _backgroundEnd =>
-      isDarkMode ? const Color(0xFF1C1B19) : const Color(0xFFF9F8F5);
-  Color get _cardColor =>
-      isDarkMode ? const Color(0xEE201F1D) : const Color(0xEEF9F8F5);
-  Color get _borderColor =>
-      isDarkMode ? const Color(0xFF393836) : const Color(0xFFD4D1CA);
-  Color get _textColor =>
-      isDarkMode ? const Color(0xFFE2E0DC) : const Color(0xFF28251D);
-  Color get _mutedTextColor =>
-      isDarkMode ? const Color(0xFFA7A39C) : const Color(0xFF6E6B64);
-  Color get _primaryColor =>
-      isDarkMode ? const Color(0xFF4F98A3) : const Color(0xFF01696F);
-  Color get _inputFillColor =>
-      isDarkMode ? const Color(0xFF1C1B19) : const Color(0xFFF9F8F5);
-
-  @override
-  void initState() {
-    super.initState();
-    _loadThemePreference();
-  }
 
   Future<void> registrarse() async {
     if (userController.text.trim().isEmpty ||
@@ -122,50 +96,32 @@ class _RegistroPageState extends State<RegistroPage> {
     });
   }
 
-  Future<void> _loadThemePreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedTheme = prefs.getBool(_themePreferenceKey);
-
-    if (!mounted || savedTheme == null) return;
-
-    setState(() {
-      isDarkMode = savedTheme;
-    });
-  }
-
-  Future<void> _toggleTheme() async {
-    final newThemeValue = !isDarkMode;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_themePreferenceKey, newThemeValue);
-
-    if (!mounted) return;
-
-    setState(() {
-      isDarkMode = newThemeValue;
-    });
-  }
-
   InputDecoration _inputDecoration({
     required String label,
     required IconData icon,
+    required Color textColor,
+    required Color mutedTextColor,
+    required Color inputFillColor,
+    required Color borderColor,
+    required Color primaryColor,
   }) {
     return InputDecoration(
       labelText: label,
-      prefixIcon: Icon(icon, color: _mutedTextColor),
-      labelStyle: TextStyle(color: _textColor),
+      prefixIcon: Icon(icon, color: mutedTextColor),
+      labelStyle: TextStyle(color: textColor),
       filled: true,
-      fillColor: _inputFillColor,
+      fillColor: inputFillColor,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: _borderColor),
+        borderSide: BorderSide(color: borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: _primaryColor, width: 1.5),
+        borderSide: BorderSide(color: primaryColor, width: 1.5),
       ),
     );
   }
@@ -180,13 +136,32 @@ class _RegistroPageState extends State<RegistroPage> {
 
   @override
   Widget build(BuildContext context) {
+    final authThemeController = AuthThemeScope.of(context);
+    final isDarkMode = authThemeController.isDarkMode;
+    final backgroundStart =
+        isDarkMode ? const Color(0xFF171614) : const Color(0xFFF7F6F2);
+    final backgroundEnd =
+        isDarkMode ? const Color(0xFF1C1B19) : const Color(0xFFF9F8F5);
+    final cardColor =
+        isDarkMode ? const Color(0xEE201F1D) : const Color(0xEEF9F8F5);
+    final borderColor =
+        isDarkMode ? const Color(0xFF393836) : const Color(0xFFD4D1CA);
+    final textColor =
+        isDarkMode ? const Color(0xFFE2E0DC) : const Color(0xFF28251D);
+    final mutedTextColor =
+        isDarkMode ? const Color(0xFFA7A39C) : const Color(0xFF6E6B64);
+    final primaryColor =
+        isDarkMode ? const Color(0xFF4F98A3) : const Color(0xFF01696F);
+    final inputFillColor =
+        isDarkMode ? const Color(0xFF1C1B19) : const Color(0xFFF9F8F5);
+
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [_backgroundStart, _backgroundEnd],
+            colors: [backgroundStart, backgroundEnd],
           ),
         ),
         child: SafeArea(
@@ -198,9 +173,9 @@ class _RegistroPageState extends State<RegistroPage> {
                 child: Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: _cardColor,
+                    color: cardColor,
                     borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: _borderColor),
+                    border: Border.all(color: borderColor),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(
@@ -219,19 +194,21 @@ class _RegistroPageState extends State<RegistroPage> {
                           IconButton(
                             onPressed: () => Navigator.pop(context),
                             icon: const Icon(Icons.arrow_back),
-                            color: _textColor,
+                            color: textColor,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                           ),
                           const Spacer(),
                           IconButton(
-                            onPressed: _toggleTheme,
+                            onPressed: isLoading
+                                ? null
+                                : authThemeController.toggleTheme,
                             icon: Icon(
                               isDarkMode
                                   ? Icons.light_mode_outlined
                                   : Icons.dark_mode_outlined,
                             ),
-                            color: _textColor,
+                            color: textColor,
                             tooltip: isDarkMode
                                 ? "Activar modo claro"
                                 : "Activar modo oscuro",
@@ -242,7 +219,7 @@ class _RegistroPageState extends State<RegistroPage> {
                       Icon(
                         Icons.person_add_alt_1_rounded,
                         size: 62,
-                        color: _primaryColor,
+                        color: primaryColor,
                       ),
                       const SizedBox(height: 18),
                       Text(
@@ -250,7 +227,7 @@ class _RegistroPageState extends State<RegistroPage> {
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          color: _textColor,
+                          color: textColor,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -259,35 +236,50 @@ class _RegistroPageState extends State<RegistroPage> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 15,
-                          color: _mutedTextColor,
+                          color: mutedTextColor,
                         ),
                       ),
                       const SizedBox(height: 28),
                       TextField(
                         controller: userController,
-                        style: TextStyle(color: _textColor),
+                        style: TextStyle(color: textColor),
                         decoration: _inputDecoration(
                           label: "Usuario",
                           icon: Icons.person_outline,
+                          textColor: textColor,
+                          mutedTextColor: mutedTextColor,
+                          inputFillColor: inputFillColor,
+                          borderColor: borderColor,
+                          primaryColor: primaryColor,
                         ),
                       ),
                       const SizedBox(height: 16),
                       TextField(
                         controller: emailController,
-                        style: TextStyle(color: _textColor),
+                        style: TextStyle(color: textColor),
                         decoration: _inputDecoration(
                           label: "Email",
                           icon: Icons.email_outlined,
+                          textColor: textColor,
+                          mutedTextColor: mutedTextColor,
+                          inputFillColor: inputFillColor,
+                          borderColor: borderColor,
+                          primaryColor: primaryColor,
                         ),
                       ),
                       const SizedBox(height: 16),
                       TextField(
                         controller: passController,
                         obscureText: true,
-                        style: TextStyle(color: _textColor),
+                        style: TextStyle(color: textColor),
                         decoration: _inputDecoration(
                           label: "Contraseña",
                           icon: Icons.lock_outline,
+                          textColor: textColor,
+                          mutedTextColor: mutedTextColor,
+                          inputFillColor: inputFillColor,
+                          borderColor: borderColor,
+                          primaryColor: primaryColor,
                         ),
                       ),
                       if (errorMessage != null) ...[
@@ -318,7 +310,7 @@ class _RegistroPageState extends State<RegistroPage> {
                         child: ElevatedButton(
                           onPressed: isLoading ? null : registrarse,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _primaryColor,
+                            backgroundColor: primaryColor,
                             foregroundColor:
                                 isDarkMode ? const Color(0xFF171614) : Colors.white,
                             padding: const EdgeInsets.symmetric(vertical: 16),

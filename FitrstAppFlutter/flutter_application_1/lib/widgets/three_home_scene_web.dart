@@ -17,12 +17,14 @@ class ThreeHomeScene extends StatefulWidget {
     required this.colorHexById,
     this.selectedContainerId,
     this.onContainerSelected,
+    this.interactionBlocked = false,
   });
 
   final List<TaskListItem> taskLists;
   final Map<int, String> colorHexById;
   final int? selectedContainerId;
-  final ValueChanged<int>? onContainerSelected;
+  final ValueChanged<int?>? onContainerSelected;
+  final bool interactionBlocked;
 
   @override
   State<ThreeHomeScene> createState() => _ThreeHomeSceneState();
@@ -70,12 +72,31 @@ class _ThreeHomeSceneState extends State<ThreeHomeScene> {
     _selectionListener = (event) {
       if (event is! html.CustomEvent) return;
       final detail = event.detail;
-      if (detail is! js.JsObject) return;
-      final eventHostId = detail['hostId'];
+      if (detail == null) return;
+
+      dynamic eventHostId;
+      dynamic selectedId;
+
+      if (detail is Map) {
+        eventHostId = detail['hostId'];
+        selectedId = detail['containerId'];
+      } else {
+        try {
+          final detailObject = detail is js.JsObject
+              ? detail
+              : js.JsObject.fromBrowserObject(detail);
+          eventHostId = detailObject['hostId'];
+          selectedId = detailObject['containerId'];
+        } catch (_) {
+          return;
+        }
+      }
+
       if (eventHostId != _hostId) return;
-      final selectedId = detail['containerId'];
       if (selectedId is num) {
         widget.onContainerSelected?.call(selectedId.toInt());
+      } else if (selectedId == null) {
+        widget.onContainerSelected?.call(null);
       }
     };
     html.window.addEventListener('three-home-select', _selectionListener);
@@ -111,6 +132,7 @@ class _ThreeHomeSceneState extends State<ThreeHomeScene> {
     final sceneApi = _sceneApi;
     if (sceneApi == null) return;
     sceneApi.callMethod('update', [_hostId, jsonEncode(_serializeTaskLists())]);
+    sceneApi.callMethod('setInteractionBlocked', [_hostId, widget.interactionBlocked]);
   }
 
   void _ensureSceneReady([int attempt = 0]) {

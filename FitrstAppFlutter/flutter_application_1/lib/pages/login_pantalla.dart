@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../auth_theme_controller.dart';
 import '../config/api.dart';
 import 'home_pantalla.dart';
 import 'registro_pantalla.dart';
@@ -21,7 +22,6 @@ class _LoginPageState extends State<LoginPage> {
 
   bool isLoading = false;
   String? errorMessage;
-  bool isDarkMode = false;
 
   Future<void> login() async {
     FocusScope.of(context).unfocus();
@@ -86,6 +86,8 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final authThemeController = AuthThemeScope.of(context);
+    final isDarkMode = authThemeController.isDarkMode;
     final colors = isDarkMode ? _darkColors : _lightColors;
 
     return Scaffold(
@@ -137,11 +139,9 @@ class _LoginPageState extends State<LoginPage> {
                           Align(
                             alignment: Alignment.topRight,
                             child: InkWell(
-                              onTap: () {
-                                setState(() {
-                                  isDarkMode = !isDarkMode;
-                                });
-                              },
+                              onTap: isLoading
+                                  ? null
+                                  : authThemeController.toggleTheme,
                               borderRadius: BorderRadius.circular(100),
                               child: Container(
                                 width: 44,
