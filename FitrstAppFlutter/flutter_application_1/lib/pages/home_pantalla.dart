@@ -52,6 +52,7 @@ class _HomePageState extends State<HomePage> {
   List<_ColorChoice> _availableColors = _fallbackColorChoices;
   int? _selectedTaskListId;
   bool _isInspectorInteractionActive = false;
+  int _sceneInteractionBlockCount = 0;
 
   @override
   void initState() {
@@ -159,6 +160,35 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _isInspectorInteractionActive = value;
     });
+  }
+
+  bool get _isSceneInteractionBlocked =>
+      _isInspectorInteractionActive || _sceneInteractionBlockCount > 0;
+
+  Future<T?> _showSceneBlockingDialog<T>({
+    required WidgetBuilder builder,
+    bool barrierDismissible = true,
+  }) async {
+    if (mounted) {
+      setState(() {
+        _sceneInteractionBlockCount += 1;
+      });
+    }
+
+    try {
+      return await showDialog<T>(
+        context: context,
+        barrierDismissible: barrierDismissible,
+        builder: builder,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sceneInteractionBlockCount =
+              (_sceneInteractionBlockCount - 1).clamp(0, 9999);
+        });
+      }
+    }
   }
 
   List<TaskListItem> _orderedTaskLists() {
@@ -356,8 +386,7 @@ class _HomePageState extends State<HomePage> {
     ).id;
     bool isSaving = false;
 
-    await showDialog<void>(
-      context: context,
+    await _showSceneBlockingDialog<void>(
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
@@ -505,24 +534,30 @@ class _HomePageState extends State<HomePage> {
     final noteContentController = TextEditingController(text: task?.content ?? "");
 
     bool completed = task?.completed ?? false;
-    int selectedTaskListId = task?.taskListId ?? initialTaskListId;
-    int selectedColorId = _colorChoiceById(
-      task?.colorId,
-      fallbackId: 2,
-    ).id;
+    final selectedTaskListId = task?.taskListId ?? initialTaskListId;
     DateTime? reminderAt = task?.reminderAt;
     bool isSaving = false;
 
-    await showDialog<void>(
-      context: context,
+    await _showSceneBlockingDialog<void>(
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final selectedTaskList = _findTaskListById(selectedTaskListId);
+            final selectedColorId = selectedTaskList?.colorId ?? task?.colorId ?? 2;
             final selectedContainerType =
                 selectedTaskList?.containerType ?? "task_list";
+            final selectedContainerName = selectedTaskList?.name ?? "contenedor";
 
             Future<void> save() async {
+              if (selectedTaskList == null) {
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  const SnackBar(
+                    content: Text("No se pudo identificar el contenedor de la tarea"),
+                  ),
+                );
+                return;
+              }
+
               if (selectedContainerType == "task_list" &&
                   titleController.text.trim().isEmpty) {
                 ScaffoldMessenger.of(this.context).showSnackBar(
@@ -618,27 +653,59 @@ class _HomePageState extends State<HomePage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    DropdownButtonFormField<int>(
-                      value: selectedTaskListId,
-                      decoration: const InputDecoration(labelText: "Contenedor"),
-                      items: _taskLists
-                          .map(
-                            (taskList) => DropdownMenuItem<int>(
-                              value: taskList.id,
-                              child: Text(
-                                "${taskList.name} (${_containerTypeLabel(taskList.containerType)})",
-                              ),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: _colorFromId(selectedColorId, fallbackId: 2).withValues(
+                          alpha: 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: _colorFromId(
+                            selectedColorId,
+                            fallbackId: 2,
+                          ).withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: _colorFromId(
+                              selectedColorId,
+                              fallbackId: 2,
                             ),
-                          )
-                          .toList(),
-                      onChanged: isSaving
-                          ? null
-                          : (value) {
-                              if (value == null) return;
-                              setDialogState(() {
-                                selectedTaskListId = value;
-                              });
-                            },
+                            child: Icon(
+                              _containerIcon(selectedContainerType),
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "Contenedor",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  selectedContainerName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                     if (selectedContainerType != "notes") ...[
@@ -663,12 +730,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 12),
                     ] else ...[
-                      TextField(
-                        controller: descriptionController,
-                        maxLines: 3,
-                        decoration: const InputDecoration(labelText: "Descripcion"),
-                      ),
-                      const SizedBox(height: 12),
                     ],
                     if (selectedContainerType == "reminder") ...[
                       ListTile(
@@ -695,88 +756,6 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                    ],
-                    if (selectedContainerType != "notes") ...[
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          selectedContainerType == "reminder"
-                              ? "Color del recordatorio"
-                              : "Color de la tarea",
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: _colorChoiceById(
-                            selectedColorId,
-                            fallbackId: 2,
-                          ).color.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _colorChoiceById(
-                              selectedColorId,
-                              fallbackId: 2,
-                            ).color.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        child: Builder(
-                          builder: (context) {
-                            final selectedChoice = _colorChoiceById(
-                              selectedColorId,
-                              fallbackId: 2,
-                            );
-                            return Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: selectedChoice.color,
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  selectedChoice.label,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: _availableColors.map((choice) {
-                          final isSelected = choice.id == selectedColorId;
-                          return ChoiceChip(
-                            label: Text(choice.label),
-                            selected: isSelected,
-                            avatar: CircleAvatar(
-                              radius: 10,
-                              backgroundColor: choice.color,
-                            ),
-                            selectedColor: choice.color.withValues(alpha: 0.22),
-                            side: BorderSide(
-                              color: isSelected
-                                  ? choice.color
-                                  : choice.color.withValues(alpha: 0.35),
-                            ),
-                            onSelected: isSaving
-                                ? null
-                                : (_) {
-                                    setDialogState(() {
-                                      selectedColorId = choice.id;
-                                    });
-                                  },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 8),
                     ],
                     if (selectedContainerType == "task_list")
                       SwitchListTile(
@@ -877,14 +856,19 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _toggleTaskCompleted(TaskItem task, int taskListId, bool value) async {
+  Future<void> _toggleTaskCompleted(
+    TaskItem task,
+    int taskListId,
+    int taskListColorId,
+    bool value,
+  ) async {
     try {
       await _taskApiService.updateTask(
         task: TaskItem(
           id: task.id,
           title: task.title,
           description: task.description,
-          colorId: task.colorId,
+          colorId: taskListColorId,
           completed: value,
           content: task.content,
           reminderAt: task.reminderAt,
@@ -954,7 +938,7 @@ class _HomePageState extends State<HomePage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.alarm, color: _colorFromId(task.colorId, fallbackId: 2)),
+            Icon(Icons.alarm, color: _colorFromId(taskList.colorId, fallbackId: 2)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1013,7 +997,7 @@ class _HomePageState extends State<HomePage> {
             value: task.completed,
             onChanged: (value) {
               if (value == null) return;
-              _toggleTaskCompleted(task, taskList.id, value);
+              _toggleTaskCompleted(task, taskList.id, taskList.colorId, value);
             },
           ),
           Expanded(
@@ -1027,10 +1011,10 @@ class _HomePageState extends State<HomePage> {
                     decoration: task.completed ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  task.description.isEmpty ? "Sin descripcion" : task.description,
-                ),
+                if (task.description.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(task.description),
+                ],
               ],
             ),
           ),
@@ -1991,7 +1975,6 @@ class _HomePageState extends State<HomePage> {
           backgroundColor: const Color(0xFF050816),
           extendBodyBehindAppBar: true,
           appBar: AppBar(
-            title: const Text("Orbit Home"),
             backgroundColor: Colors.black.withValues(alpha: 0.16),
             foregroundColor: Colors.white,
             elevation: 0,
@@ -2017,7 +2000,7 @@ class _HomePageState extends State<HomePage> {
                   taskLists: _taskLists,
                   colorHexById: _sceneColorHexById(),
                   selectedContainerId: _selectedTaskListId,
-                  interactionBlocked: _isInspectorInteractionActive,
+                  interactionBlocked: _isSceneInteractionBlocked,
                   onContainerSelected: (id) {
                     _handleContainerSelection(id);
                   },
@@ -2054,39 +2037,7 @@ class _HomePageState extends State<HomePage> {
                                   Wrap(
                                     spacing: 14,
                                     runSpacing: 14,
-                                    children: [
-                                      Container(
-                                        width: 420,
-                                        padding: const EdgeInsets.all(18),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xAA091223),
-                                          borderRadius: BorderRadius.circular(22),
-                                          border: Border.all(
-                                            color: Colors.white.withValues(alpha: 0.12),
-                                          ),
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              "Entorno 3D",
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 20,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              "Haz clic en un avatar para mostrar su contenedor a la derecha. Arrastra para orbitar la camara y usa la rueda para zoom.",
-                                              style: TextStyle(
-                                                color: Colors.white.withValues(alpha: 0.76),
-                                                height: 1.45,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 16,
@@ -2219,38 +2170,6 @@ class _HomePageState extends State<HomePage> {
                               spacing: 14,
                               runSpacing: 14,
                               children: [
-                                Container(
-                                  width: constraints.maxWidth > 720 ? 420 : null,
-                                  padding: const EdgeInsets.all(18),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xAA091223),
-                                    borderRadius: BorderRadius.circular(22),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.12),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        "Entorno 3D",
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        "Pulsa un avatar para ver su contenedor y editarlo desde el panel inferior.",
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(alpha: 0.76),
-                                          height: 1.45,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 16,

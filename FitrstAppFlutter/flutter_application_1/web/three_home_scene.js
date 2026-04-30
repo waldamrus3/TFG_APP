@@ -766,7 +766,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
 
     state.interactionBlocked = Boolean(blocked);
+    if (state.controls) {
+      state.controls.enabled = !state.interactionBlocked;
+    }
+    state.host.style.pointerEvents = state.interactionBlocked ? 'none' : 'auto';
     if (state.interactionBlocked) {
+      state.pointer.set(0, 0);
       state.host.style.cursor = 'default';
     }
   }
