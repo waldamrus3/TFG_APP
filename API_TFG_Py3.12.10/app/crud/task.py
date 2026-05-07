@@ -64,7 +64,6 @@ def get_or_create_default_task_list(db: Session, user_id: int) -> TaskListDB:
 
     default_list = TaskListDB(
         name="Mis tareas",
-        description="Lista creada automaticamente para tareas existentes",
         color_id=get_color_by_name_or_raise(db, DEFAULT_TASK_LIST_COLOR).id,
         container_type="task_list",
         owner_id=user_id,
@@ -235,7 +234,6 @@ def _normalize_task_payload(db: Session, task: TaskCreate, container_type: str) 
     task_data = task.model_dump(exclude={"task_list_id"})
     task_data["color_id"] = resolved_color.id
     task_data["title"] = task_data["title"].strip()
-    task_data["description"] = task_data["description"].strip()
     task_data["content"] = task_data["content"].strip()
 
     if container_type == "task_list":
@@ -254,14 +252,13 @@ def _normalize_task_payload(db: Session, task: TaskCreate, container_type: str) 
         task_data["content"] = ""
         return task_data
 
-    note_content = task_data["content"] or task_data["description"] or task_data["title"]
+    note_content = task_data["content"] or task_data["title"]
     note_content = note_content.strip()
     if not note_content:
         raise ValueError("La nota no puede estar vacia")
 
     task_data["content"] = note_content
     task_data["title"] = note_content[:80]
-    task_data["description"] = ""
     task_data["completed"] = False
     task_data["reminder_at"] = None
     return task_data

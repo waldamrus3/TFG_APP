@@ -44,7 +44,6 @@ class ColorResponse(BaseModel):
 
 class TaskBase(BaseModel):
     title: str = Field(default="", max_length=255)
-    description: str = Field(default="", max_length=500)
     pos_x: float = 0.0
     pos_y: float = 0.0
     pos_z: float = 0.0
@@ -75,7 +74,6 @@ class TaskResponse(TaskBase):
 
 class TaskListBase(BaseModel):
     name: str = Field(min_length=1, max_length=255)
-    description: str = Field(default="", max_length=500)
     color_id: int | None = None
     container_type: Literal["task_list", "reminder", "notes"] = "task_list"
 

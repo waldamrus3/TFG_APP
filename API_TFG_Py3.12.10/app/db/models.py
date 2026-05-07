@@ -39,7 +39,6 @@ class TaskListDB(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), index=True, nullable=False)
-    description = Column(String(500), default="", nullable=False)
     color_id = Column(Integer, ForeignKey("colors.id"), index=True, nullable=False)
     container_type = Column(String(20), default="task_list", nullable=False)
     owner_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
@@ -62,7 +61,6 @@ class TaskDB(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(255), index=True, nullable=False)
-    description = Column(String(500), default="", nullable=False)
     pos_x = Column(Float, default=0.0, nullable=False)
     pos_y = Column(Float, default=0.0, nullable=False)
     pos_z = Column(Float, default=0.0, nullable=False)

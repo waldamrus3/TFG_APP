@@ -37,7 +37,7 @@ Archivos implicados:
 ### 3. Apertura del contenido del contenedor al hacer clic
 
 - Al pulsar un avatar dentro de la escena, se selecciona su contenedor y se abre una ventana modal con su contenido.
-- La ventana muestra nombre, tipo, descripcion y lista de elementos del contenedor.
+- La ventana muestra nombre, tipo y lista de elementos del contenedor.
 - Se mantuvo la posibilidad de crear nuevos elementos desde esa ventana.
 - La interaccion entre la escena web y Flutter se resolvio mediante eventos personalizados y paso de datos serializados.
 
@@ -140,4 +140,3 @@ La pantalla `home` de la aplicacion web dispone ahora de:
 - Entorno personalizado integrado
 - Flujo de seleccion y apertura de contenedor operativo
 - Mejora visual del formulario de color implementada
-

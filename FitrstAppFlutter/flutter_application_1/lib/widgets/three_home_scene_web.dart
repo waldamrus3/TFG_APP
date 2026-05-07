@@ -168,7 +168,6 @@ class _ThreeHomeSceneState extends State<ThreeHomeScene> {
             (taskList) => {
               'id': taskList.id,
               'name': taskList.name,
-              'description': taskList.description,
               'colorId': taskList.colorId,
               'colorHex': widget.colorHexById[taskList.colorId] ??
                   widget.colorHexById[2] ??
@@ -179,7 +178,6 @@ class _ThreeHomeSceneState extends State<ThreeHomeScene> {
                     (task) => {
                       'id': task.id,
                       'title': task.title,
-                      'description': task.description,
                       'content': task.content,
                       'completed': task.completed,
                       'reminderAt': task.reminderAt?.toIso8601String(),

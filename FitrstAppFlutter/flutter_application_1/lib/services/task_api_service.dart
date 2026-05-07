@@ -72,7 +72,6 @@ class TaskApiService {
 
   Future<void> createTaskList({
     required String name,
-    required String description,
     required int colorId,
     required String containerType,
   }) async {
@@ -81,7 +80,6 @@ class TaskApiService {
       headers: await _authorizedHeaders(),
       body: jsonEncode({
         "name": name,
-        "description": description,
         "color_id": colorId,
         "container_type": containerType,
       }),
@@ -95,7 +93,6 @@ class TaskApiService {
   Future<void> updateTaskList({
     required int id,
     required String name,
-    required String description,
     required int colorId,
     required String containerType,
   }) async {
@@ -104,7 +101,6 @@ class TaskApiService {
       headers: await _authorizedHeaders(),
       body: jsonEncode({
         "name": name,
-        "description": description,
         "color_id": colorId,
         "container_type": containerType,
       }),
@@ -129,7 +125,6 @@ class TaskApiService {
   Future<void> createTask({
     required int taskListId,
     required String title,
-    required String description,
     required int colorId,
     required bool completed,
     required String content,
@@ -140,7 +135,6 @@ class TaskApiService {
       headers: await _authorizedHeaders(),
       body: jsonEncode({
         "title": title,
-        "description": description,
         "pos_x": 0,
         "pos_y": 0,
         "pos_z": 0,

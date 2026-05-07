@@ -19,7 +19,6 @@ class TaskItem {
   TaskItem({
     required this.id,
     required this.title,
-    required this.description,
     required this.colorId,
     required this.completed,
     required this.content,
@@ -32,7 +31,6 @@ class TaskItem {
 
   final int id;
   final String title;
-  final String description;
   final int colorId;
   final bool completed;
   final String content;
@@ -46,7 +44,6 @@ class TaskItem {
     return TaskItem(
       id: json["id"] as int,
       title: (json["title"] ?? "") as String,
-      description: (json["description"] ?? "") as String,
       colorId: json["color_id"] as int? ?? 0,
       completed: (json["completed"] ?? false) as bool,
       content: (json["content"] ?? "") as String,
@@ -63,7 +60,6 @@ class TaskItem {
   Map<String, dynamic> toJson() {
     return {
       "title": title,
-      "description": description,
       "pos_x": posX,
       "pos_y": posY,
       "pos_z": posZ,
@@ -80,7 +76,6 @@ class TaskListItem {
   TaskListItem({
     required this.id,
     required this.name,
-    required this.description,
     required this.colorId,
     required this.containerType,
     required this.tasks,
@@ -88,7 +83,6 @@ class TaskListItem {
 
   final int id;
   final String name;
-  final String description;
   final int colorId;
   final String containerType;
   final List<TaskItem> tasks;
@@ -103,7 +97,6 @@ class TaskListItem {
     return TaskListItem(
       id: json["id"] as int,
       name: (json["name"] ?? "") as String,
-      description: (json["description"] ?? "") as String,
       colorId: json["color_id"] as int? ?? 0,
       containerType: (json["container_type"] ?? "task_list") as String,
       tasks: tasks,

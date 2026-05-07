@@ -170,10 +170,6 @@ def _get_missing_task_column_statements(
 
     statements: list[str] = []
 
-    if "description" not in task_columns:
-        statements.append(
-            "ALTER TABLE tasks ADD COLUMN description VARCHAR(500) NOT NULL DEFAULT ''"
-        )
     if "pos_x" not in task_columns:
         statements.append("ALTER TABLE tasks ADD COLUMN pos_x FLOAT NOT NULL DEFAULT 0")
     if "pos_y" not in task_columns:
@@ -389,12 +385,11 @@ def migrate_existing_tasks_to_lists() -> None:
                 result = connection.execute(
                     text(
                         "INSERT INTO task_lists "
-                        "(name, description, color_id, owner_id) "
-                        "VALUES (:name, :description, :color_id, :owner_id)"
+                        "(name, color_id, owner_id) "
+                        "VALUES (:name, :color_id, :owner_id)"
                     ),
                     {
                         "name": "Mis tareas",
-                        "description": "Lista creada automaticamente para tareas existentes",
                         "color_id": color_map[DEFAULT_TASK_LIST_COLOR],
                         "owner_id": user_id,
                     },

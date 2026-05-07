@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../auth_theme_controller.dart';
 import '../models/task_models.dart';
 import '../services/task_api_service.dart';
 import '../widgets/three_home_scene.dart';
@@ -19,6 +20,54 @@ class _ColorChoice {
   final String label;
   final Color color;
 }
+
+class _EditorDialogColors {
+  const _EditorDialogColors({
+    required this.background,
+    required this.surface,
+    required this.surface2,
+    required this.card,
+    required this.border,
+    required this.text,
+    required this.textMuted,
+    required this.textInverse,
+    required this.primary,
+  });
+
+  final Color background;
+  final Color surface;
+  final Color surface2;
+  final Color card;
+  final Color border;
+  final Color text;
+  final Color textMuted;
+  final Color textInverse;
+  final Color primary;
+}
+
+const _editorLightColors = _EditorDialogColors(
+  background: Color(0xFFF7F6F2),
+  surface: Color(0xFFF9F8F5),
+  surface2: Color(0xFFFBFBF9),
+  card: Color(0xF2FBFBF9),
+  border: Color(0xFFD4D1CA),
+  text: Color(0xFF28251D),
+  textMuted: Color(0xFF6E6B64),
+  textInverse: Color(0xFFF9F8F4),
+  primary: Color(0xFF01696F),
+);
+
+const _editorDarkColors = _EditorDialogColors(
+  background: Color(0xFF171614),
+  surface: Color(0xFF1C1B19),
+  surface2: Color(0xFF201F1D),
+  card: Color(0xF21C1B19),
+  border: Color(0xFF393836),
+  text: Color(0xFFE2E0DC),
+  textMuted: Color(0xFFA7A39C),
+  textInverse: Color(0xFF171614),
+  primary: Color(0xFF4F98A3),
+);
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -377,6 +426,207 @@ class _HomePageState extends State<HomePage> {
     };
   }
 
+  _EditorDialogColors _editorDialogColors(BuildContext context) {
+    final isDarkMode = AuthThemeScope.of(context).isDarkMode;
+    return isDarkMode ? _editorDarkColors : _editorLightColors;
+  }
+
+  Widget _buildDialogLabel(String label, _EditorDialogColors colors) {
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: colors.text,
+      ),
+    );
+  }
+
+  InputDecoration _dialogInputDecoration({
+    required String hint,
+    required IconData icon,
+    required _EditorDialogColors colors,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: colors.textMuted.withValues(alpha: 0.75)),
+      prefixIcon: Icon(icon, color: colors.textMuted),
+      filled: true,
+      fillColor: colors.surface2,
+      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colors.primary.withValues(alpha: 0.70), width: 1.4),
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colors.border),
+      ),
+    );
+  }
+
+  Widget _buildEditorDialog({
+    required BuildContext context,
+    required _EditorDialogColors colors,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+    required bool isSaving,
+    required VoidCallback onCancel,
+    required VoidCallback onSubmit,
+    String submitLabel = "Guardar",
+  }) {
+    final isDarkMode = AuthThemeScope.of(context).isDarkMode;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: colors.card,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: colors.border),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDarkMode ? 0.28 : 0.10),
+                blurRadius: 32,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [colors.primary.withValues(alpha: 0.16), colors.surface2],
+                        ),
+                        border: Border.all(
+                          color: colors.primary.withValues(alpha: 0.18),
+                        ),
+                      ),
+                      child: Icon(icon, color: colors.primary, size: 28),
+                    ),
+                    const Spacer(),
+                    InkWell(
+                      onTap: isSaving ? null : onCancel,
+                      borderRadius: BorderRadius.circular(100),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: colors.surface2,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.border),
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          color: colors.text,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                    color: colors.text,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: colors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                ...children,
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: isSaving ? null : onSubmit,
+                    style: ElevatedButton.styleFrom(
+                      elevation: 0,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.textInverse,
+                      disabledBackgroundColor: colors.primary.withValues(alpha: 0.60),
+                      padding: const EdgeInsets.symmetric(vertical: 17),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: isSaving
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: colors.textInverse,
+                            ),
+                          )
+                        : Text(
+                            submitLabel,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: isSaving ? null : onCancel,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.primary,
+                      side: BorderSide(color: colors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      "Cancelar",
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showListDialog({TaskListItem? taskList}) async {
     final nameController = TextEditingController(text: taskList?.name ?? "");
     String selectedContainerType = taskList?.containerType ?? "task_list";
@@ -386,72 +636,98 @@ class _HomePageState extends State<HomePage> {
     ).id;
     bool isSaving = false;
 
-    await _showSceneBlockingDialog<void>(
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            Future<void> save() async {
-              if (nameController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(
-                    content: Text("El nombre del contenedor es obligatorio"),
-                  ),
-                );
-                return;
-              }
+    try {
+      await _showSceneBlockingDialog<void>(
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              final colors = _editorDialogColors(context);
 
-              setDialogState(() {
-                isSaving = true;
-              });
-
-              try {
-                if (taskList == null) {
-                  await _taskApiService.createTaskList(
-                    name: nameController.text.trim(),
-                    description: "",
-                    colorId: selectedColorId,
-                    containerType: selectedContainerType,
+              Future<void> save() async {
+                if (nameController.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text("El nombre del contenedor es obligatorio"),
+                    ),
                   );
-                } else {
-                  await _taskApiService.updateTaskList(
-                    id: taskList.id,
-                    name: nameController.text.trim(),
-                    description: taskList.description,
-                    colorId: selectedColorId,
-                    containerType: selectedContainerType,
-                  );
+                  return;
                 }
 
-                if (!mounted) return;
-                Navigator.of(dialogContext).pop();
-                await _loadTaskLists();
-              } catch (error) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text(error.toString().replaceFirst("Exception: ", "")),
-                  ),
-                );
                 setDialogState(() {
-                  isSaving = false;
+                  isSaving = true;
                 });
-              }
-            }
 
-            return AlertDialog(
-              title: Text(taskList == null ? "Nuevo contenedor" : "Editar contenedor"),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                try {
+                  if (taskList == null) {
+                    await _taskApiService.createTaskList(
+                      name: nameController.text.trim(),
+                      colorId: selectedColorId,
+                      containerType: selectedContainerType,
+                    );
+                  } else {
+                    await _taskApiService.updateTaskList(
+                      id: taskList.id,
+                      name: nameController.text.trim(),
+                      colorId: selectedColorId,
+                      containerType: selectedContainerType,
+                    );
+                  }
+
+                  if (!mounted) return;
+                  Navigator.of(dialogContext).pop();
+                  await _loadTaskLists();
+                } catch (error) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text(error.toString().replaceFirst("Exception: ", "")),
+                    ),
+                  );
+                  setDialogState(() {
+                    isSaving = false;
+                  });
+                }
+              }
+
+              return Theme(
+                data: Theme.of(context).copyWith(
+                  canvasColor: colors.card,
+                ),
+                child: _buildEditorDialog(
+                  context: context,
+                  colors: colors,
+                  icon: taskList == null ? Icons.add_box_outlined : Icons.edit_outlined,
+                  title: taskList == null ? "Nuevo contenedor" : "Editar contenedor",
+                  subtitle:
+                      "Define el nombre, el tipo y el color para mantener tu espacio organizado.",
+                  isSaving: isSaving,
+                  onCancel: () => Navigator.of(dialogContext).pop(),
+                  onSubmit: save,
                   children: [
+                    _buildDialogLabel("Nombre del contenedor", colors),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: nameController,
-                      decoration: const InputDecoration(labelText: "Nombre"),
+                      enabled: !isSaving,
+                      style: TextStyle(color: colors.text, fontSize: 16),
+                      decoration: _dialogInputDecoration(
+                        hint: "Escribe un nombre",
+                        icon: Icons.label_outline,
+                        colors: colors,
+                      ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 18),
+                    _buildDialogLabel("Tipo de contenedor", colors),
+                    const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       value: selectedContainerType,
-                      decoration: const InputDecoration(labelText: "Tipo"),
+                      dropdownColor: colors.card,
+                      style: TextStyle(color: colors.text, fontSize: 16),
+                      decoration: _dialogInputDecoration(
+                        hint: "Selecciona un tipo",
+                        icon: Icons.widgets_outlined,
+                        colors: colors,
+                      ),
                       items: const [
                         DropdownMenuItem<String>(
                           value: "task_list",
@@ -475,11 +751,17 @@ class _HomePageState extends State<HomePage> {
                               });
                             },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 18),
+                    _buildDialogLabel("Color del contenedor", colors),
+                    const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
                       value: selectedColorId,
-                      decoration: const InputDecoration(
-                        labelText: "Color del contenedor",
+                      dropdownColor: colors.card,
+                      style: TextStyle(color: colors.text, fontSize: 16),
+                      decoration: _dialogInputDecoration(
+                        hint: "Elige un color",
+                        icon: Icons.palette_outlined,
+                        colors: colors,
                       ),
                       items: _availableColors.map((choice) {
                         return DropdownMenuItem<int>(
@@ -507,22 +789,14 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSaving ? null : () => Navigator.of(dialogContext).pop(),
-                  child: const Text("Cancelar"),
-                ),
-                FilledButton(
-                  onPressed: isSaving ? null : save,
-                  child: Text(isSaving ? "Guardando..." : "Guardar"),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      nameController.dispose();
+    }
   }
 
   Future<void> _showTaskDialog({
@@ -530,7 +804,6 @@ class _HomePageState extends State<HomePage> {
     TaskItem? task,
   }) async {
     final titleController = TextEditingController(text: task?.title ?? "");
-    final descriptionController = TextEditingController(text: task?.description ?? "");
     final noteContentController = TextEditingController(text: task?.content ?? "");
 
     bool completed = task?.completed ?? false;
@@ -538,144 +811,158 @@ class _HomePageState extends State<HomePage> {
     DateTime? reminderAt = task?.reminderAt;
     bool isSaving = false;
 
-    await _showSceneBlockingDialog<void>(
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final selectedTaskList = _findTaskListById(selectedTaskListId);
-            final selectedColorId = selectedTaskList?.colorId ?? task?.colorId ?? 2;
-            final selectedContainerType =
-                selectedTaskList?.containerType ?? "task_list";
-            final selectedContainerName = selectedTaskList?.name ?? "contenedor";
+    try {
+      await _showSceneBlockingDialog<void>(
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              final colors = _editorDialogColors(context);
+              final selectedTaskList = _findTaskListById(selectedTaskListId);
+              final selectedColorId = selectedTaskList?.colorId ?? task?.colorId ?? 2;
+              final selectedContainerType =
+                  selectedTaskList?.containerType ?? "task_list";
+              final selectedContainerName = selectedTaskList?.name ?? "contenedor";
+              final accentColor = _colorFromId(selectedColorId, fallbackId: 2);
 
-            Future<void> save() async {
-              if (selectedTaskList == null) {
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(
-                    content: Text("No se pudo identificar el contenedor de la tarea"),
-                  ),
-                );
-                return;
-              }
-
-              if (selectedContainerType == "task_list" &&
-                  titleController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(content: Text("El nombre de la tarea es obligatorio")),
-                );
-                return;
-              }
-
-              if (selectedContainerType == "reminder") {
-                if (titleController.text.trim().isEmpty) {
+              Future<void> save() async {
+                if (selectedTaskList == null) {
                   ScaffoldMessenger.of(this.context).showSnackBar(
                     const SnackBar(
-                      content: Text("El nombre del recordatorio es obligatorio"),
+                      content: Text("No se pudo identificar el contenedor de la tarea"),
                     ),
                   );
                   return;
                 }
-                if (reminderAt == null) {
+
+                if (selectedContainerType == "task_list" &&
+                    titleController.text.trim().isEmpty) {
                   ScaffoldMessenger.of(this.context).showSnackBar(
-                    const SnackBar(
-                      content: Text("Selecciona una fecha y hora para el recordatorio"),
-                    ),
+                    const SnackBar(content: Text("El nombre de la tarea es obligatorio")),
                   );
                   return;
                 }
-              }
 
-              if (selectedContainerType == "notes" &&
-                  noteContentController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(content: Text("La nota no puede estar vacia")),
-                );
-                return;
-              }
+                if (selectedContainerType == "reminder") {
+                  if (titleController.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(
+                        content: Text("El nombre del recordatorio es obligatorio"),
+                      ),
+                    );
+                    return;
+                  }
+                  if (reminderAt == null) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(
+                        content: Text("Selecciona una fecha y hora para el recordatorio"),
+                      ),
+                    );
+                    return;
+                  }
+                }
 
-              setDialogState(() {
-                isSaving = true;
-              });
-
-              try {
-                if (task == null) {
-                  await _taskApiService.createTask(
-                    taskListId: selectedTaskListId,
-                    title: titleController.text.trim(),
-                    description: descriptionController.text.trim(),
-                    colorId: selectedColorId,
-                    completed: completed,
-                    content: noteContentController.text.trim(),
-                    reminderAt: reminderAt,
+                if (selectedContainerType == "notes" &&
+                    noteContentController.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(content: Text("La nota no puede estar vacia")),
                   );
-                } else {
-                  await _taskApiService.updateTask(
-                    task: TaskItem(
-                      id: task.id,
+                  return;
+                }
+
+                setDialogState(() {
+                  isSaving = true;
+                });
+
+                try {
+                  if (task == null) {
+                    await _taskApiService.createTask(
+                      taskListId: selectedTaskListId,
                       title: titleController.text.trim(),
-                      description: descriptionController.text.trim(),
                       colorId: selectedColorId,
                       completed: completed,
                       content: noteContentController.text.trim(),
                       reminderAt: reminderAt,
-                      posX: task.posX,
-                      posY: task.posY,
-                      posZ: task.posZ,
+                    );
+                  } else {
+                    await _taskApiService.updateTask(
+                      task: TaskItem(
+                        id: task.id,
+                        title: titleController.text.trim(),
+                        colorId: selectedColorId,
+                        completed: completed,
+                        content: noteContentController.text.trim(),
+                        reminderAt: reminderAt,
+                        posX: task.posX,
+                        posY: task.posY,
+                        posZ: task.posZ,
+                        taskListId: selectedTaskListId,
+                      ),
                       taskListId: selectedTaskListId,
+                    );
+                  }
+
+                  if (!mounted) return;
+                  Navigator.of(dialogContext).pop();
+                  await _loadTaskLists();
+                } catch (error) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text(error.toString().replaceFirst("Exception: ", "")),
                     ),
-                    taskListId: selectedTaskListId,
                   );
+                  setDialogState(() {
+                    isSaving = false;
+                  });
                 }
-
-                if (!mounted) return;
-                Navigator.of(dialogContext).pop();
-                await _loadTaskLists();
-              } catch (error) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(this.context).showSnackBar(
-                  SnackBar(
-                    content: Text(error.toString().replaceFirst("Exception: ", "")),
-                  ),
-                );
-                setDialogState(() {
-                  isSaving = false;
-                });
               }
-            }
 
-            return AlertDialog(
-              title: Text(
-                task == null
-                    ? "Nuevo ${_itemLabel(selectedContainerType)}"
-                    : "Editar ${_itemLabel(selectedContainerType)}",
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+              return Theme(
+                data: Theme.of(context).copyWith(
+                  canvasColor: colors.card,
+                  switchTheme: SwitchThemeData(
+                    thumbColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return colors.primary;
+                      }
+                      return colors.textMuted.withValues(alpha: 0.85);
+                    }),
+                    trackColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return colors.primary.withValues(alpha: 0.35);
+                      }
+                      return colors.border;
+                    }),
+                  ),
+                ),
+                child: _buildEditorDialog(
+                  context: context,
+                  colors: colors,
+                  icon: task == null ? _containerIcon(selectedContainerType) : Icons.edit_note_rounded,
+                  title: task == null
+                      ? "Nuevo ${_itemLabel(selectedContainerType)}"
+                      : "Editar ${_itemLabel(selectedContainerType)}",
+                  subtitle:
+                      "Mantén el contenido de '$selectedContainerName' con el mismo estilo que tu acceso a la app.",
+                  isSaving: isSaving,
+                  onCancel: () => Navigator.of(dialogContext).pop(),
+                  onSubmit: save,
                   children: [
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: _colorFromId(selectedColorId, fallbackId: 2).withValues(
-                          alpha: 0.10,
-                        ),
+                        color: accentColor.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: _colorFromId(
-                            selectedColorId,
-                            fallbackId: 2,
-                          ).withValues(alpha: 0.30),
+                          color: accentColor.withValues(alpha: 0.30),
                         ),
                       ),
                       child: Row(
                         children: [
                           CircleAvatar(
-                            radius: 16,
-                            backgroundColor: _colorFromId(
-                              selectedColorId,
-                              fallbackId: 2,
-                            ),
+                            radius: 18,
+                            backgroundColor: accentColor,
                             child: Icon(
                               _containerIcon(selectedContainerType),
                               color: Colors.white,
@@ -687,18 +974,20 @@ class _HomePageState extends State<HomePage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   "Contenedor",
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
+                                    color: colors.textMuted,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   selectedContainerName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w700,
+                                    color: colors.text,
                                   ),
                                 ),
                               ],
@@ -707,87 +996,153 @@ class _HomePageState extends State<HomePage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 18),
                     if (selectedContainerType != "notes") ...[
+                      _buildDialogLabel(
+                        selectedContainerType == "reminder"
+                            ? "Titulo del recordatorio"
+                            : "Titulo",
+                        colors,
+                      ),
+                      const SizedBox(height: 8),
                       TextField(
                         controller: titleController,
-                        decoration: InputDecoration(
-                          labelText: selectedContainerType == "reminder"
-                              ? "Titulo del recordatorio"
-                              : "Titulo",
+                        enabled: !isSaving,
+                        style: TextStyle(color: colors.text, fontSize: 16),
+                        decoration: _dialogInputDecoration(
+                          hint: selectedContainerType == "reminder"
+                              ? "Nombre del recordatorio"
+                              : "Nombre de la tarea",
+                          icon: selectedContainerType == "reminder"
+                              ? Icons.alarm_outlined
+                              : Icons.check_circle_outline,
+                          colors: colors,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 18),
                     ],
                     if (selectedContainerType == "notes") ...[
+                      _buildDialogLabel("Texto", colors),
+                      const SizedBox(height: 8),
                       TextField(
                         controller: noteContentController,
+                        enabled: !isSaving,
                         maxLines: 8,
-                        decoration: const InputDecoration(
-                          labelText: "Texto",
-                          alignLabelWithHint: true,
-                        ),
+                        style: TextStyle(color: colors.text, fontSize: 16, height: 1.45),
+                        decoration: _dialogInputDecoration(
+                          hint: "Escribe el contenido de la nota",
+                          icon: Icons.notes_rounded,
+                          colors: colors,
+                        ).copyWith(alignLabelWithHint: true),
                       ),
-                      const SizedBox(height: 12),
-                    ] else ...[
+                      const SizedBox(height: 18),
                     ],
                     if (selectedContainerType == "reminder") ...[
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text("Fecha y hora"),
-                        subtitle: Text(
-                          reminderAt == null
-                              ? "Sin fecha seleccionada"
-                              : _formatDateTime(reminderAt!),
-                        ),
-                        trailing: IconButton(
-                          onPressed: isSaving
-                              ? null
-                              : () async {
-                                  final selectedDate = await _pickReminderDateTime(
-                                    reminderAt,
-                                  );
-                                  if (selectedDate == null) return;
-                                  setDialogState(() {
-                                    reminderAt = selectedDate;
-                                  });
-                                },
-                          icon: const Icon(Icons.edit_calendar_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    if (selectedContainerType == "task_list")
-                      SwitchListTile(
-                        value: completed,
-                        onChanged: isSaving
+                      _buildDialogLabel("Fecha y hora", colors),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: isSaving
                             ? null
-                            : (value) {
+                            : () async {
+                                final selectedDate = await _pickReminderDateTime(
+                                  reminderAt,
+                                );
+                                if (selectedDate == null) return;
                                 setDialogState(() {
-                                  completed = value;
+                                  reminderAt = selectedDate;
                                 });
                               },
-                        title: const Text("Realizado"),
-                        contentPadding: EdgeInsets.zero,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surface2,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.edit_calendar_outlined,
+                                color: colors.textMuted,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      reminderAt == null
+                                          ? "Sin fecha seleccionada"
+                                          : _formatDateTime(reminderAt!),
+                                      style: TextStyle(
+                                        color: colors.text,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      "Toca para elegir cuando se activará",
+                                      style: TextStyle(
+                                        color: colors.textMuted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
+                    if (selectedContainerType == "task_list")
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: colors.surface2,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: colors.border),
+                        ),
+                        child: SwitchListTile(
+                          value: completed,
+                          onChanged: isSaving
+                              ? null
+                              : (value) {
+                                  setDialogState(() {
+                                    completed = value;
+                                  });
+                                },
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                          title: Text(
+                            "Realizado",
+                            style: TextStyle(
+                              color: colors.text,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            "Marca la tarea como completada",
+                            style: TextStyle(color: colors.textMuted),
+                          ),
+                        ),
                       ),
                   ],
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSaving ? null : () => Navigator.of(dialogContext).pop(),
-                  child: const Text("Cancelar"),
-                ),
-                FilledButton(
-                  onPressed: isSaving ? null : save,
-                  child: Text(isSaving ? "Guardando..." : "Guardar"),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      titleController.dispose();
+      noteContentController.dispose();
+    }
   }
 
   Future<void> _deleteTaskList(TaskListItem taskList) async {
@@ -867,7 +1222,6 @@ class _HomePageState extends State<HomePage> {
         task: TaskItem(
           id: task.id,
           title: task.title,
-          description: task.description,
           colorId: taskListColorId,
           completed: value,
           content: task.content,
@@ -958,10 +1312,6 @@ class _HomePageState extends State<HomePage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  if (task.description.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(task.description),
-                  ],
                 ],
               ),
             ),
@@ -1011,10 +1361,6 @@ class _HomePageState extends State<HomePage> {
                     decoration: task.completed ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                if (task.description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(task.description),
-                ],
               ],
             ),
           ),
@@ -1108,16 +1454,6 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                 ),
-                if (taskList.description.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    taskList.description,
-                    style: const TextStyle(
-                      color: Color(0xFFD8E2F6),
-                      height: 1.5,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 20),
                 Expanded(
                   child: taskList.tasks.isEmpty
@@ -1342,16 +1678,6 @@ class _HomePageState extends State<HomePage> {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            if (task.description.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                task.description,
-                style: const TextStyle(
-                  color: Color(0xFFD8E2F6),
-                  height: 1.4,
-                ),
-              ),
-            ],
           ],
         ),
       );
@@ -1384,16 +1710,6 @@ class _HomePageState extends State<HomePage> {
                     decoration: task.completed ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                if (task.description.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    task.description,
-                    style: const TextStyle(
-                      color: Color(0xFFD8E2F6),
-                      height: 1.4,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -1719,17 +2035,6 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         children: [
-          if (taskList.description.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  taskList.description,
-                  style: const TextStyle(color: Color(0xFFB7C0D8)),
-                ),
-              ),
-            ),
           if (taskList.tasks.isEmpty)
             Container(
               width: double.infinity,
@@ -1871,16 +2176,6 @@ class _HomePageState extends State<HomePage> {
                 ),
               ],
             ),
-            if (selectedTaskList.description.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text(
-                selectedTaskList.description,
-                style: const TextStyle(
-                  color: Color(0xFFD8E2F6),
-                  height: 1.5,
-                ),
-              ),
-            ],
             const SizedBox(height: 18),
             Wrap(
               spacing: 10,
