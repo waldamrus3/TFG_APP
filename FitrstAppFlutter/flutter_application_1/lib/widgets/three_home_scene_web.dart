@@ -15,6 +15,7 @@ class ThreeHomeScene extends StatefulWidget {
     super.key,
     required this.taskLists,
     required this.colorHexById,
+    required this.isDarkMode,
     this.selectedContainerId,
     this.onContainerSelected,
     this.interactionBlocked = false,
@@ -22,6 +23,7 @@ class ThreeHomeScene extends StatefulWidget {
 
   final List<TaskListItem> taskLists;
   final Map<int, String> colorHexById;
+  final bool isDarkMode;
   final int? selectedContainerId;
   final ValueChanged<int?>? onContainerSelected;
   final bool interactionBlocked;
@@ -163,6 +165,7 @@ class _ThreeHomeSceneState extends State<ThreeHomeScene> {
   Map<String, dynamic> _serializeTaskLists() {
     return {
       'selectedContainerId': widget.selectedContainerId,
+      'isDarkMode': widget.isDarkMode,
       'lists': widget.taskLists
           .map(
             (taskList) => {

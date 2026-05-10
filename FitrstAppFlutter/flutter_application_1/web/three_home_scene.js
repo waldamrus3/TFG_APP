@@ -5,8 +5,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 (() => {
   const scenes = new Map();
-  const MODEL_URL = 'models/avatartest.glb';
-  const ENVIRONMENT_MODEL_URL = 'models/bosqueBlanco.glb';
+  const MODEL_URL = 'models/avatar.glb';
+  const ENVIRONMENT_MODEL_URL = 'models/plataforma.glb';
   const DOWN = new THREE.Vector3(0, -1, 0);
   const TEMP_DIRECTION = new THREE.Vector3();
   const WALK_SURFACE_PADDING = 0.7;
@@ -17,6 +17,9 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   const GROUND_PROBE_HEIGHT = 24;
   const GROUND_PROBE_DEPTH = 56;
   const ANIMATION_SMOOTHING = 7.5;
+  const AVATAR_COLLIDER_RADIUS = 0.55;
+  const AVATAR_COLLIDER_HEIGHT = 0.5;
+  const AVATAR_COLLIDER_OFFSET_Y = 0.8;
   let avatarTemplatePromise = null;
   let environmentTemplatePromise = null;
 
@@ -283,26 +286,71 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     return matched || null;
   }
 
+  function pickDifferentAnimationClip(animations, excludedClip) {
+    if (!Array.isArray(animations) || animations.length === 0) {
+      return null;
+    }
+
+    return animations.find((clip) => clip !== excludedClip) || null;
+  }
+
   function createAnimationController(sceneRoot, animations) {
     if (!sceneRoot || !Array.isArray(animations) || animations.length === 0) {
       return null;
     }
 
     const mixer = new THREE.AnimationMixer(sceneRoot);
-    const walkClip = pickAnimationClip(animations, [
+    const walkClipCandidate = pickAnimationClip(animations, [
       /walk/i,
+      /walking/i,
+      /walkcycle/i,
       /run/i,
       /jog/i,
       /move/i,
       /locomotion/i,
-    ]) || animations[0];
+      /stride/i,
+    ]);
     const idleClipCandidate = pickAnimationClip(animations, [
       /idle/i,
+      /idlepose/i,
       /breath/i,
       /stand/i,
       /rest/i,
+      /waiting/i,
     ]);
-    const idleClip = idleClipCandidate === walkClip ? null : idleClipCandidate;
+
+    let walkClip = walkClipCandidate;
+    let idleClip = idleClipCandidate;
+
+    if (!walkClip && idleClip) {
+      walkClip = pickDifferentAnimationClip(animations, idleClip);
+    }
+
+    if (!idleClip && walkClip) {
+      idleClip = pickDifferentAnimationClip(animations, walkClip);
+    }
+
+    if (!walkClip && !idleClip) {
+      idleClip = animations[0] || null;
+      walkClip = animations[1] || animations[0] || null;
+    } else if (!walkClip) {
+      walkClip = idleClip;
+    } else if (!idleClip) {
+      idleClip = walkClip;
+    }
+
+    if (idleClip === walkClip && animations.length > 1) {
+      const fallbackDifferent = pickDifferentAnimationClip(animations, idleClip);
+      if (walkClipCandidate) {
+        idleClip = fallbackDifferent || idleClip;
+      } else {
+        walkClip = fallbackDifferent || walkClip;
+      }
+    }
+
+    if (idleClip === walkClip) {
+      idleClip = null;
+    }
 
     const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
     const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
@@ -341,7 +389,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     initialBounds.getCenter(initialCenter);
 
     const maxSide = Math.max(initialSize.x, initialSize.y, initialSize.z) || 1;
-    const scale = 0.01 / maxSide;
+    const scale = 0.015 / maxSide;
     wrapper.scale.setScalar(scale);
 
     const scaledBounds = new THREE.Box3().setFromObject(wrapper);
@@ -686,7 +734,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     motion.position.set(candidateX, groundHit.point.y, candidateZ);
     avatar.position.copy(motion.position);
 
-    const targetRotation = Math.atan2(TEMP_DIRECTION.x, TEMP_DIRECTION.z) + Math.PI;
+    const targetRotation = Math.atan2(TEMP_DIRECTION.x, TEMP_DIRECTION.z);
     avatar.rotation.y = dampAngle(avatar.rotation.y, targetRotation, delta, 9);
 
     motion.moveBlend = damp(motion.moveBlend, 1, delta, ANIMATION_SMOOTHING);
@@ -714,14 +762,15 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.userData.animation = avatarVisual.animation;
 
     const selectionCollider = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.55, 1.9, 8, 16),
+      new THREE.CapsuleGeometry(AVATAR_COLLIDER_RADIUS, AVATAR_COLLIDER_HEIGHT, 8, 16),
       new THREE.MeshBasicMaterial({
+        color: 0x66e0ff,
         transparent: true,
         opacity: 0,
         depthWrite: false,
       })
     );
-    selectionCollider.position.set(0, 1.35, 0);
+    selectionCollider.position.set(0, AVATAR_COLLIDER_OFFSET_Y, 0);
     selectionCollider.userData.pickCollider = true;
     root.add(selectionCollider);
     root.userData.selectionCollider = selectionCollider;
@@ -742,6 +791,86 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     return root;
   }
 
+  function updateAvatarLabel(avatar, name) {
+    const previousLabel = avatar.userData.label;
+    if (previousLabel) {
+      avatar.remove(previousLabel);
+      disposeObject(previousLabel);
+    }
+
+    const label = createLabelSprite(name);
+    label.position.set(0, 3.55, 0);
+    label.userData.ignoreSelection = true;
+    avatar.add(label);
+    avatar.userData.label = label;
+    label.userData.avatarRoot = avatar;
+  }
+
+  function getAvatarAppearanceSignature(list) {
+    return JSON.stringify({
+      colorId: list?.colorId ?? null,
+      colorHex: list?.colorHex ?? null,
+      color: list?.color ?? null,
+      containerType: list?.containerType ?? null,
+    });
+  }
+
+  function copyAvatarMotion(targetAvatar, sourceAvatar) {
+    const targetMotion = targetAvatar?.userData?.motion;
+    const sourceMotion = sourceAvatar?.userData?.motion;
+    if (!targetMotion || !sourceMotion) {
+      return;
+    }
+
+    targetMotion.anchor.copy(sourceMotion.anchor);
+    targetMotion.position.copy(sourceMotion.position);
+    targetMotion.target = sourceMotion.target ? sourceMotion.target.clone() : null;
+    targetMotion.idleTimer = sourceMotion.idleTimer;
+    targetMotion.speed = sourceMotion.speed;
+    targetMotion.wanderRadius = sourceMotion.wanderRadius;
+    targetMotion.moveBlend = sourceMotion.moveBlend;
+  }
+
+  function replaceAvatarNode(state, avatar, list, index, total, template) {
+    const replacement = buildAvatarNode(list, index, total, template);
+    replacement.position.copy(avatar.position);
+    replacement.rotation.copy(avatar.rotation);
+
+    replacement.userData.baseAngle = avatar.userData.baseAngle;
+    replacement.userData.baseX = avatar.userData.baseX;
+    replacement.userData.baseY = avatar.userData.baseY;
+    replacement.userData.baseZ = avatar.userData.baseZ;
+    replacement.userData.floatOffset = avatar.userData.floatOffset;
+
+    copyAvatarMotion(replacement, avatar);
+    if (replacement.userData.motion) {
+      replacement.position.copy(replacement.userData.motion.position);
+    }
+
+    setAvatarColliderVisibility(replacement, state.showAvatarColliders);
+    state.avatarGroup.add(replacement);
+    state.avatarGroup.remove(avatar);
+    disposeObject(avatar);
+    return replacement;
+  }
+
+  function syncAvatarNode(state, avatar, list, index, total, template) {
+    const previousList = avatar.userData.taskList || {};
+    const appearanceChanged = getAvatarAppearanceSignature(previousList)
+      !== getAvatarAppearanceSignature(list);
+
+    if (appearanceChanged) {
+      return replaceAvatarNode(state, avatar, list, index, total, template);
+    }
+
+    avatar.userData.taskList = list;
+    if ((previousList.name || '') !== (list.name || '')) {
+      updateAvatarLabel(avatar, list.name);
+    }
+
+    return avatar;
+  }
+
   async function rebuildScene(state, lists) {
     const token = ++state.rebuildToken;
     const template = await loadAvatarTemplate();
@@ -749,18 +878,40 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       return;
     }
 
-    state.avatars.forEach((avatar) => {
-      disposeObject(avatar);
-      state.avatarGroup.remove(avatar);
-    });
-    state.avatars = [];
+    const avatarsById = new Map(
+      state.avatars.map((avatar) => [avatar.userData.listId, avatar])
+    );
+    const nextAvatars = [];
 
     lists.forEach((list, index) => {
+      const existingAvatar = avatarsById.get(list.id);
+      if (existingAvatar) {
+        avatarsById.delete(list.id);
+        const syncedAvatar = syncAvatarNode(
+          state,
+          existingAvatar,
+          list,
+          index,
+          lists.length,
+          template
+        );
+        nextAvatars.push(syncedAvatar);
+        return;
+      }
+
       const avatar = buildAvatarNode(list, index, lists.length, template);
-      state.avatars.push(avatar);
+      nextAvatars.push(avatar);
       state.avatarGroup.add(avatar);
+      setAvatarColliderVisibility(avatar, state.showAvatarColliders);
       snapAvatarToGround(state, avatar);
     });
+
+    avatarsById.forEach((avatar) => {
+      state.avatarGroup.remove(avatar);
+      disposeObject(avatar);
+    });
+
+    state.avatars = nextAvatars;
   }
 
   function ensureSize(state) {
@@ -811,24 +962,118 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     });
   }
 
-  function createStarField() {
-    const geometry = new THREE.BufferGeometry();
-    const vertices = [];
-    for (let i = 0; i < 1600; i += 1) {
-      vertices.push((Math.random() - 0.5) * 60);
-      vertices.push((Math.random() - 0.5) * 36);
-      vertices.push((Math.random() - 0.5) * 60);
+  function setAvatarColliderVisibility(avatar, isVisible) {
+    const collider = avatar?.userData?.selectionCollider;
+    const material = collider?.material;
+    if (!material) {
+      return;
     }
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    return new THREE.Points(
-      geometry,
-      new THREE.PointsMaterial({
-        color: 0xa8c8ff,
-        size: 0.06,
-        transparent: true,
-        opacity: 0.9,
+
+    material.color.setHex(0x66e0ff);
+    material.opacity = isVisible ? 0.3 : 0;
+  }
+
+  function updateAvatarColliderVisibility(state) {
+    state.avatars.forEach((avatar) => {
+      setAvatarColliderVisibility(avatar, state.showAvatarColliders);
+    });
+  }
+
+  function createSkyDome() {
+    return new THREE.Mesh(
+      new THREE.SphereGeometry(70, 32, 20),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          topColor: { value: new THREE.Color(0x0b1830) },
+          bottomColor: { value: new THREE.Color(0x030712) },
+          offset: { value: 6 },
+          exponent: { value: 0.8 },
+        },
+        vertexShader: `
+          varying vec3 vWorldPosition;
+          void main() {
+            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPosition.xyz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 bottomColor;
+          uniform float offset;
+          uniform float exponent;
+          varying vec3 vWorldPosition;
+          void main() {
+            float h = normalize(vWorldPosition + offset).y;
+            float mixValue = max(pow(max(h, 0.0), exponent), 0.0);
+            gl_FragColor = vec4(mix(bottomColor, topColor, mixValue), 1.0);
+          }
+        `,
       })
     );
+  }
+
+  function getSceneTheme(isDarkMode) {
+    if (isDarkMode) {
+      return {
+        background: 0x030712,
+        fog: 0x030712,
+        skyTop: 0x10213f,
+        skyBottom: 0x030712,
+        ambientIntensity: 0.8,
+        hemiSky: 0x7eb2ff,
+        hemiGround: 0x050816,
+        hemiIntensity: 1.1,
+        keyIntensity: 2.1,
+        fillIntensity: 2.8,
+      };
+    }
+
+    return {
+      background: 0xcfeeff,
+      fog: 0xd7f1ff,
+      skyTop: 0x73c8ff,
+      skyBottom: 0xf2fbff,
+      ambientIntensity: 1.15,
+      hemiSky: 0xdaf4ff,
+      hemiGround: 0xbfd7c3,
+      hemiIntensity: 1.35,
+      keyIntensity: 2.6,
+      fillIntensity: 1.35,
+    };
+  }
+
+  function applySceneTheme(state, isDarkMode) {
+    state.isDarkMode = Boolean(isDarkMode);
+    const theme = getSceneTheme(state.isDarkMode);
+
+    state.scene.background = new THREE.Color(theme.background);
+    state.scene.fog.color.setHex(theme.fog);
+
+    if (state.skyDome?.material?.uniforms) {
+      state.skyDome.material.uniforms.topColor.value.setHex(theme.skyTop);
+      state.skyDome.material.uniforms.bottomColor.value.setHex(theme.skyBottom);
+    }
+
+    if (state.ambientLight) {
+      state.ambientLight.intensity = theme.ambientIntensity;
+    }
+
+    if (state.hemiLight) {
+      state.hemiLight.color.setHex(theme.hemiSky);
+      state.hemiLight.groundColor.setHex(theme.hemiGround);
+      state.hemiLight.intensity = theme.hemiIntensity;
+    }
+
+    if (state.keyLight) {
+      state.keyLight.intensity = theme.keyIntensity;
+    }
+
+    if (state.fillLight) {
+      state.fillLight.intensity = theme.fillIntensity;
+    }
   }
 
   async function createEnvironment(scene, state) {
@@ -873,8 +1118,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
     const delta = Math.min(state.clock.getDelta(), 0.05);
     const time = performance.now() * 0.001;
-    state.starField.rotation.y = time * 0.018;
-
     state.avatars.forEach((avatar) => {
       updateAvatarMotion(state, avatar, delta);
       if (avatar.userData.halo) {
@@ -944,11 +1187,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     fill.position.set(-6, 2, 8);
     scene.add(ambient, hemi, key, fill);
 
+    const skyDome = createSkyDome();
+    scene.add(skyDome);
+
     const avatarGroup = new THREE.Group();
     scene.add(avatarGroup);
 
-    const starField = createStarField();
-    scene.add(starField);
     const state = {
       hostId,
       host,
@@ -956,9 +1200,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       camera,
       controls,
       renderer,
+      isDarkMode: true,
+      ambientLight: ambient,
+      hemiLight: hemi,
+      keyLight: key,
+      fillLight: fill,
+      skyDome,
       avatarGroup,
       avatars: [],
-      starField,
       environment: {
         root: null,
         environmentModel: null,
@@ -977,6 +1226,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       lastListsSignature: '',
       selectedContainerId: null,
       interactionBlocked: false,
+      showAvatarColliders: false,
       onPointerMove(event) {
         if (state.interactionBlocked) {
           host.style.cursor = 'default';
@@ -1019,11 +1269,22 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
           })
         );
       },
+      onKeyDown(event) {
+        if ((event.key || '').toLowerCase() !== 'c' || event.repeat) {
+          return;
+        }
+
+        state.showAvatarColliders = !state.showAvatarColliders;
+        updateAvatarColliderVisibility(state);
+      },
     };
+
+    applySceneTheme(state, true);
 
     host.addEventListener('pointermove', state.onPointerMove);
     host.addEventListener('pointerleave', state.onPointerLeave);
     host.addEventListener('click', state.onClick);
+    window.addEventListener('keydown', state.onKeyDown);
     scenes.set(hostId, state);
     createEnvironment(scene, state).then((environment) => {
       if (!scenes.has(hostId)) {
@@ -1045,13 +1306,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       return;
     }
 
-    let payload = { lists: [], selectedContainerId: null };
+    let payload = { lists: [], selectedContainerId: null, isDarkMode: true };
     try {
-      payload = JSON.parse(payloadJson || '{"lists":[],"selectedContainerId":null}');
+      payload = JSON.parse(payloadJson || '{"lists":[],"selectedContainerId":null,"isDarkMode":true}');
     } catch (_) {
-      payload = { lists: [], selectedContainerId: null };
+      payload = { lists: [], selectedContainerId: null, isDarkMode: true };
     }
 
+    applySceneTheme(state, payload.isDarkMode ?? true);
     state.selectedContainerId = payload.selectedContainerId ?? null;
     const lists = Array.isArray(payload.lists) ? payload.lists : [];
     const listsSignature = JSON.stringify(lists);
@@ -1088,9 +1350,9 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     state.host.removeEventListener('pointermove', state.onPointerMove);
     state.host.removeEventListener('pointerleave', state.onPointerLeave);
     state.host.removeEventListener('click', state.onClick);
+    window.removeEventListener('keydown', state.onKeyDown);
 
     state.avatars.forEach((avatar) => disposeObject(avatar));
-    disposeObject(state.starField);
     if (state.environment.root) {
       disposeObject(state.environment.root);
     }

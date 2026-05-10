@@ -130,7 +130,9 @@ class _RegistroPageState extends State<RegistroPage> {
               top: -90,
               left: -70,
               child: _decorativeCircle(
-                color: colors.limeCream.withOpacity(isDarkMode ? 0.12 : 0.35),
+                color: colors.limeCream.withValues(
+                  alpha: isDarkMode ? 0.12 : 0.35,
+                ),
                 size: 240,
               ),
             ),
@@ -138,7 +140,7 @@ class _RegistroPageState extends State<RegistroPage> {
               top: 120,
               right: -80,
               child: _decorativeCircle(
-                color: colors.tropicalTeal.withOpacity(0.26),
+                color: colors.tropicalTeal.withValues(alpha: 0.26),
                 size: 190,
               ),
             ),
@@ -146,7 +148,7 @@ class _RegistroPageState extends State<RegistroPage> {
               bottom: -100,
               right: -70,
               child: _decorativeCircle(
-                color: colors.bondiBlue.withOpacity(0.28),
+                color: colors.bondiBlue.withValues(alpha: 0.28),
                 size: 280,
               ),
             ),
@@ -154,10 +156,22 @@ class _RegistroPageState extends State<RegistroPage> {
               bottom: 90,
               left: -55,
               child: _decorativeCircle(
-                color: colors.emerald.withOpacity(0.20),
+                color: colors.emerald.withValues(alpha: 0.20),
                 size: 170,
               ),
             ),
+
+            Positioned(
+              top: 18,
+              right: 18,
+              child: _buildThemeButton(
+                colors: colors,
+                isDarkMode: isDarkMode,
+                isLoading: isLoading,
+                onTap: authThemeController.toggleTheme,
+              ),
+            ),
+
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -179,8 +193,8 @@ class _RegistroPageState extends State<RegistroPage> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(
-                                  isDarkMode ? 0.38 : 0.16,
+                                color: Colors.black.withValues(
+                                  alpha: isDarkMode ? 0.38 : 0.16,
                                 ),
                                 blurRadius: 40,
                                 offset: const Offset(0, 22),
@@ -190,22 +204,9 @@ class _RegistroPageState extends State<RegistroPage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Stack(
-                                children: [
-                                  Align(
-                                    alignment: Alignment.topLeft,
-                                    child: _buildBackButton(colors),
-                                  ),
-                                  Align(
-                                    alignment: Alignment.topRight,
-                                    child: _buildThemeButton(
-                                      colors: colors,
-                                      isDarkMode: isDarkMode,
-                                      isLoading: isLoading,
-                                      onTap: authThemeController.toggleTheme,
-                                    ),
-                                  ),
-                                ],
+                              Align(
+                                alignment: Alignment.topLeft,
+                                child: _buildBackButton(colors),
                               ),
 
                               const SizedBox(height: 22),
@@ -339,7 +340,7 @@ class _RegistroPageState extends State<RegistroPage> {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: colors.surface2.withOpacity(0.46),
+          color: colors.surface2.withValues(alpha: 0.46),
           shape: BoxShape.circle,
           border: Border.all(color: colors.border),
         ),
@@ -366,7 +367,7 @@ class _RegistroPageState extends State<RegistroPage> {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: colors.surface2.withOpacity(0.46),
+          color: colors.surface2.withValues(alpha: 0.46),
           shape: BoxShape.circle,
           border: Border.all(color: colors.border),
         ),
@@ -390,14 +391,14 @@ class _RegistroPageState extends State<RegistroPage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colors.limeCream.withOpacity(0.95),
-            colors.emerald.withOpacity(0.85),
-            colors.tropicalTeal.withOpacity(0.95),
+            colors.limeCream.withValues(alpha: 0.95),
+            colors.emerald.withValues(alpha: 0.85),
+            colors.tropicalTeal.withValues(alpha: 0.95),
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.primary.withOpacity(0.35),
+            color: colors.primary.withValues(alpha: 0.35),
             blurRadius: 28,
             offset: const Offset(0, 14),
           ),
@@ -406,9 +407,9 @@ class _RegistroPageState extends State<RegistroPage> {
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colors.surface2.withOpacity(0.34),
+          color: colors.surface2.withValues(alpha: 0.34),
           border: Border.all(
-            color: Colors.white.withOpacity(0.35),
+            color: Colors.white.withValues(alpha: 0.35),
             width: 1.2,
           ),
         ),
@@ -446,7 +447,7 @@ class _RegistroPageState extends State<RegistroPage> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-          color: colors.textMuted.withOpacity(0.78),
+          color: colors.textMuted.withValues(alpha: 0.78),
           fontWeight: FontWeight.w500,
         ),
         prefixIcon: Icon(
@@ -455,7 +456,7 @@ class _RegistroPageState extends State<RegistroPage> {
         ),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: colors.surface2.withOpacity(0.42),
+        fillColor: colors.surface2.withValues(alpha: 0.42),
         contentPadding: const EdgeInsets.symmetric(
           vertical: 19,
           horizontal: 18,
@@ -467,7 +468,7 @@ class _RegistroPageState extends State<RegistroPage> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(19),
           borderSide: BorderSide(
-            color: colors.primary.withOpacity(0.85),
+            color: colors.primary.withValues(alpha: 0.85),
             width: 1.7,
           ),
         ),
@@ -489,10 +490,10 @@ class _RegistroPageState extends State<RegistroPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: messageColor.withOpacity(0.12),
+        color: messageColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(17),
         border: Border.all(
-          color: messageColor.withOpacity(0.25),
+          color: messageColor.withValues(alpha: 0.25),
         ),
       ),
       child: Row(
@@ -533,7 +534,7 @@ class _RegistroPageState extends State<RegistroPage> {
           ),
           boxShadow: [
             BoxShadow(
-              color: colors.primary.withOpacity(0.32),
+              color: colors.primary.withValues(alpha: 0.32),
               blurRadius: 24,
               offset: const Offset(0, 12),
             ),

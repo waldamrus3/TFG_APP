@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,10 +21,26 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController userController = TextEditingController();
   final TextEditingController passController = TextEditingController();
+  final FocusNode passwordFocusNode = FocusNode();
 
   bool isLoading = false;
   bool obscurePassword = true;
   String? errorMessage;
+
+  void _handleEnterSubmit() {
+    if (isLoading) return;
+
+    if (userController.text.trim().isEmpty) {
+      return;
+    }
+
+    if (passController.text.isEmpty) {
+      passwordFocusNode.requestFocus();
+      return;
+    }
+
+    login();
+  }
 
   Future<void> login() async {
     FocusScope.of(context).unfocus();
@@ -71,11 +88,11 @@ class _LoginPageState extends State<LoginPage> {
         errorMessage = "No se pudo conectar con el servidor";
       });
     } finally {
-      if (!mounted) return;
-
-      setState(() {
-        isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -83,6 +100,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     userController.dispose();
     passController.dispose();
+    passwordFocusNode.dispose();
     super.dispose();
   }
 
@@ -93,22 +111,30 @@ class _LoginPageState extends State<LoginPage> {
     final colors = isDarkMode ? _darkColors : _lightColors;
 
     return Scaffold(
-      body: AnimatedContainer(
-        duration: const Duration(milliseconds: 450),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors.gradient,
+      body: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): _handleEnterSubmit,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter):
+              _handleEnterSubmit,
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 450),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: colors.gradient,
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
+          child: Stack(
+            children: [
             Positioned(
               top: -90,
               left: -70,
               child: _decorativeCircle(
-                color: colors.limeCream.withOpacity(isDarkMode ? 0.12 : 0.35),
+                color: colors.limeCream.withValues(
+                  alpha: isDarkMode ? 0.12 : 0.35,
+                ),
                 size: 240,
               ),
             ),
@@ -116,7 +142,7 @@ class _LoginPageState extends State<LoginPage> {
               top: 120,
               right: -80,
               child: _decorativeCircle(
-                color: colors.tropicalTeal.withOpacity(0.26),
+                color: colors.tropicalTeal.withValues(alpha: 0.26),
                 size: 190,
               ),
             ),
@@ -124,7 +150,7 @@ class _LoginPageState extends State<LoginPage> {
               bottom: -100,
               right: -70,
               child: _decorativeCircle(
-                color: colors.bondiBlue.withOpacity(0.28),
+                color: colors.bondiBlue.withValues(alpha: 0.28),
                 size: 280,
               ),
             ),
@@ -132,10 +158,22 @@ class _LoginPageState extends State<LoginPage> {
               bottom: 90,
               left: -55,
               child: _decorativeCircle(
-                color: colors.emerald.withOpacity(0.20),
+                color: colors.emerald.withValues(alpha: 0.20),
                 size: 170,
               ),
             ),
+
+            Positioned(
+              top: 18,
+              right: 18,
+              child: _buildThemeButton(
+                colors: colors,
+                isDarkMode: isDarkMode,
+                isLoading: isLoading,
+                onTap: authThemeController.toggleTheme,
+              ),
+            ),
+
             SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -157,8 +195,8 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(
-                                  isDarkMode ? 0.38 : 0.16,
+                                color: Colors.black.withValues(
+                                  alpha: isDarkMode ? 0.38 : 0.16,
                                 ),
                                 blurRadius: 40,
                                 offset: const Offset(0, 22),
@@ -168,18 +206,6 @@ class _LoginPageState extends State<LoginPage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Align(
-                                alignment: Alignment.topRight,
-                                child: _buildThemeButton(
-                                  colors: colors,
-                                  isDarkMode: isDarkMode,
-                                  isLoading: isLoading,
-                                  onTap: authThemeController.toggleTheme,
-                                ),
-                              ),
-
-                              const SizedBox(height: 24),
-
                               _buildLogo(colors),
 
                               const SizedBox(height: 22),
@@ -216,6 +242,7 @@ class _LoginPageState extends State<LoginPage> {
                                 obscureText: false,
                                 colors: colors,
                                 textInputAction: TextInputAction.next,
+                                onSubmitted: (_) => _handleEnterSubmit(),
                               ),
 
                               const SizedBox(height: 16),
@@ -272,7 +299,8 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -292,7 +320,7 @@ class _LoginPageState extends State<LoginPage> {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: colors.surface2.withOpacity(0.46),
+          color: colors.surface2.withValues(alpha: 0.46),
           shape: BoxShape.circle,
           border: Border.all(color: colors.border),
         ),
@@ -316,14 +344,14 @@ class _LoginPageState extends State<LoginPage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colors.limeCream.withOpacity(0.95),
-            colors.emerald.withOpacity(0.85),
-            colors.tropicalTeal.withOpacity(0.95),
+            colors.limeCream.withValues(alpha: 0.95),
+            colors.emerald.withValues(alpha: 0.85),
+            colors.tropicalTeal.withValues(alpha: 0.95),
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.primary.withOpacity(0.35),
+            color: colors.primary.withValues(alpha: 0.35),
             blurRadius: 28,
             offset: const Offset(0, 14),
           ),
@@ -332,9 +360,9 @@ class _LoginPageState extends State<LoginPage> {
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colors.surface2.withOpacity(0.34),
+          color: colors.surface2.withValues(alpha: 0.34),
           border: Border.all(
-            color: Colors.white.withOpacity(0.35),
+            color: Colors.white.withValues(alpha: 0.35),
             width: 1.2,
           ),
         ),
@@ -342,7 +370,7 @@ class _LoginPageState extends State<LoginPage> {
           child: Image.asset(
             "iconowapo2.png",
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) {
+            errorBuilder: (_, _, _) {
               return Icon(
                 Icons.grid_view_rounded,
                 size: 48,
@@ -378,7 +406,7 @@ class _LoginPageState extends State<LoginPage> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-          color: colors.textMuted.withOpacity(0.78),
+          color: colors.textMuted.withValues(alpha: 0.78),
           fontWeight: FontWeight.w500,
         ),
         prefixIcon: Icon(
@@ -387,7 +415,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: colors.surface2.withOpacity(0.42),
+        fillColor: colors.surface2.withValues(alpha: 0.42),
         contentPadding: const EdgeInsets.symmetric(
           vertical: 19,
           horizontal: 18,
@@ -399,7 +427,7 @@ class _LoginPageState extends State<LoginPage> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(19),
           borderSide: BorderSide(
-            color: colors.primary.withOpacity(0.85),
+            color: colors.primary.withValues(alpha: 0.85),
             width: 1.7,
           ),
         ),
@@ -412,10 +440,10 @@ class _LoginPageState extends State<LoginPage> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: colors.error.withOpacity(0.12),
+        color: colors.error.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(17),
         border: Border.all(
-          color: colors.error.withOpacity(0.25),
+          color: colors.error.withValues(alpha: 0.25),
         ),
       ),
       child: Row(
@@ -456,7 +484,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
           boxShadow: [
             BoxShadow(
-              color: colors.primary.withOpacity(0.32),
+              color: colors.primary.withValues(alpha: 0.32),
               blurRadius: 24,
               offset: const Offset(0, 12),
             ),
@@ -550,7 +578,7 @@ class _LoginPageState extends State<LoginPage> {
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.text,
           side: BorderSide(color: colors.border, width: 1.3),
-          backgroundColor: colors.surface2.withOpacity(0.28),
+          backgroundColor: colors.surface2.withValues(alpha: 0.28),
           padding: const EdgeInsets.symmetric(vertical: 17),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(19),

@@ -7,6 +7,7 @@ class ThreeHomeScene extends StatelessWidget {
     super.key,
     required this.taskLists,
     required this.colorHexById,
+    required this.isDarkMode,
     this.selectedContainerId,
     this.onContainerSelected,
     this.interactionBlocked = false,
@@ -14,6 +15,7 @@ class ThreeHomeScene extends StatelessWidget {
 
   final List<TaskListItem> taskLists;
   final Map<int, String> colorHexById;
+  final bool isDarkMode;
   final int? selectedContainerId;
   final ValueChanged<int?>? onContainerSelected;
   final bool interactionBlocked;

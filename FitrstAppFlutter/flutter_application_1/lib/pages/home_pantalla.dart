@@ -69,6 +69,118 @@ const _editorDarkColors = _EditorDialogColors(
   primary: Color(0xFF4F98A3),
 );
 
+class _HomeVisualColors {
+  const _HomeVisualColors({
+    required this.background,
+    required this.appBarBackground,
+    required this.overlayTop,
+    required this.overlayMid,
+    required this.overlayBottom,
+    required this.chromeSurface,
+    required this.chromeBorder,
+    required this.chromeText,
+    required this.chromeMuted,
+    required this.panelBackground,
+    required this.panelBorder,
+    required this.panelShadow,
+    required this.panelMessageBackground,
+    required this.infoAccent,
+    required this.warmAccent,
+    required this.fab,
+    required this.fabText,
+    required this.destructiveText,
+    required this.destructiveBorder,
+    required this.noteCard,
+    required this.reminderCard,
+    required this.reminderMeta,
+    required this.taskCardPending,
+    required this.taskCardCompleted,
+    required this.taskCardText,
+  });
+
+  final Color background;
+  final Color appBarBackground;
+  final Color overlayTop;
+  final Color overlayMid;
+  final Color overlayBottom;
+  final Color chromeSurface;
+  final Color chromeBorder;
+  final Color chromeText;
+  final Color chromeMuted;
+  final Color panelBackground;
+  final Color panelBorder;
+  final Color panelShadow;
+  final Color panelMessageBackground;
+  final Color infoAccent;
+  final Color warmAccent;
+  final Color fab;
+  final Color fabText;
+  final Color destructiveText;
+  final Color destructiveBorder;
+  final Color noteCard;
+  final Color reminderCard;
+  final Color reminderMeta;
+  final Color taskCardPending;
+  final Color taskCardCompleted;
+  final Color taskCardText;
+}
+
+const _homeLightColors = _HomeVisualColors(
+  background: Color(0xFFEAF4FF),
+  appBarBackground: Color(0xCCF6FBFF),
+  overlayTop: Color(0x66FFFFFF),
+  overlayMid: Color(0x1A9ED8FF),
+  overlayBottom: Color(0x52DCEFFF),
+  chromeSurface: Color(0xCCFFFFFF),
+  chromeBorder: Color(0xFFC9DCEC),
+  chromeText: Color(0xFF1D3448),
+  chromeMuted: Color(0xFF5F7890),
+  panelBackground: Color(0xEAFDFFFE),
+  panelBorder: Color(0xFFD1E5F0),
+  panelShadow: Color(0x1F5D84A6),
+  panelMessageBackground: Color(0xFFF4FAFF),
+  infoAccent: Color(0xFF3E8EDB),
+  warmAccent: Color(0xFFEA8E54),
+  fab: Color(0xFF127C88),
+  fabText: Color(0xFFFFFFFF),
+  destructiveText: Color(0xFFB84A57),
+  destructiveBorder: Color(0x66E89AA2),
+  noteCard: Color(0xFFFFF9DF),
+  reminderCard: Color(0xFFFFF1E2),
+  reminderMeta: Color(0xFFD26522),
+  taskCardPending: Color(0xFFF7FBFF),
+  taskCardCompleted: Color(0xFFE6F6EA),
+  taskCardText: Color(0xFF22313F),
+);
+
+const _homeDarkColors = _HomeVisualColors(
+  background: Color(0xFF050816),
+  appBarBackground: Color(0x29000000),
+  overlayTop: Color(0x4D030712),
+  overlayMid: Color(0x1406142C),
+  overlayBottom: Color(0x5C02040A),
+  chromeSurface: Color(0xAA091223),
+  chromeBorder: Color(0x1FFFFFFF),
+  chromeText: Color(0xFFFFFFFF),
+  chromeMuted: Color(0xFF9FB0D0),
+  panelBackground: Color(0xE6141C31),
+  panelBorder: Color(0x1FFFFFFF),
+  panelShadow: Color(0x55000000),
+  panelMessageBackground: Color(0x0DFFFFFF),
+  infoAccent: Color(0xFF9AC7FF),
+  warmAccent: Color(0xFFFFB38A),
+  fab: Color(0xFF4C8DFF),
+  fabText: Color(0xFFFFFFFF),
+  destructiveText: Color(0xFFFFB4B4),
+  destructiveBorder: Color(0x55FF8A8A),
+  noteCard: Color(0xFF352C17),
+  reminderCard: Color(0xFF392517),
+  reminderMeta: Color(0xFFFFA366),
+  taskCardPending: Color(0xFF1E2636),
+  taskCardCompleted: Color(0xFF1D3324),
+  taskCardText: Color(0xFFF5F7FB),
+);
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -238,16 +350,6 @@ class _HomePageState extends State<HomePage> {
         });
       }
     }
-  }
-
-  List<TaskListItem> _orderedTaskLists() {
-    final taskLists = List<TaskListItem>.from(_taskLists);
-    taskLists.sort((a, b) {
-      if (a.id == _selectedTaskListId) return -1;
-      if (b.id == _selectedTaskListId) return 1;
-      return a.id.compareTo(b.id);
-    });
-    return taskLists;
   }
 
   String _containerTypeLabel(String containerType) {
@@ -429,6 +531,11 @@ class _HomePageState extends State<HomePage> {
   _EditorDialogColors _editorDialogColors(BuildContext context) {
     final isDarkMode = AuthThemeScope.of(context).isDarkMode;
     return isDarkMode ? _editorDarkColors : _editorLightColors;
+  }
+
+  _HomeVisualColors _homeColors(BuildContext context) {
+    final isDarkMode = AuthThemeScope.of(context).isDarkMode;
+    return isDarkMode ? _homeDarkColors : _homeLightColors;
   }
 
   Widget _buildDialogLabel(String label, _EditorDialogColors colors) {
@@ -674,6 +781,7 @@ class _HomePageState extends State<HomePage> {
                   }
 
                   if (!mounted) return;
+                  if (!dialogContext.mounted) return;
                   Navigator.of(dialogContext).pop();
                   await _loadTaskLists();
                 } catch (error) {
@@ -720,7 +828,7 @@ class _HomePageState extends State<HomePage> {
                     _buildDialogLabel("Tipo de contenedor", colors),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: selectedContainerType,
+                      initialValue: selectedContainerType,
                       dropdownColor: colors.card,
                       style: TextStyle(color: colors.text, fontSize: 16),
                       decoration: _dialogInputDecoration(
@@ -755,7 +863,7 @@ class _HomePageState extends State<HomePage> {
                     _buildDialogLabel("Color del contenedor", colors),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
-                      value: selectedColorId,
+                      initialValue: selectedColorId,
                       dropdownColor: colors.card,
                       style: TextStyle(color: colors.text, fontSize: 16),
                       decoration: _dialogInputDecoration(
@@ -902,6 +1010,7 @@ class _HomePageState extends State<HomePage> {
                   }
 
                   if (!mounted) return;
+                  if (!dialogContext.mounted) return;
                   Navigator.of(dialogContext).pop();
                   await _loadTaskLists();
                 } catch (error) {
@@ -1048,6 +1157,7 @@ class _HomePageState extends State<HomePage> {
                                   reminderAt,
                                 );
                                 if (selectedDate == null) return;
+                                if (!context.mounted) return;
                                 setDialogState(() {
                                   reminderAt = selectedDate;
                                 });
@@ -1243,24 +1353,29 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildTaskCard(TaskListItem taskList, TaskItem task) {
+    final colors = _homeColors(context);
     if (taskList.containerType == "notes") {
       final noteText = task.content.isEmpty ? task.title : task.content;
       return Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF8E1),
+          color: colors.noteCard,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.notes_rounded, color: Colors.brown),
+            Icon(Icons.notes_rounded, color: colors.warmAccent),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 noteText,
-                style: const TextStyle(fontSize: 15, height: 1.4),
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.4,
+                  color: colors.taskCardText,
+                ),
               ),
             ),
             PopupMenuButton<String>(
@@ -1286,7 +1401,7 @@ class _HomePageState extends State<HomePage> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF3E0),
+          color: colors.reminderCard,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -1300,15 +1415,18 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   Text(
                     task.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: colors.taskCardText,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     task.reminderAt == null
                         ? "Sin fecha"
                         : _formatDateTime(task.reminderAt!),
-                    style: const TextStyle(
-                      color: Colors.deepOrange,
+                    style: TextStyle(
+                      color: colors.reminderMeta,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1337,7 +1455,7 @@ class _HomePageState extends State<HomePage> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: task.completed ? const Color(0xFFE8F5E9) : const Color(0xFFF8FAFD),
+        color: task.completed ? colors.taskCardCompleted : colors.taskCardPending,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -1357,6 +1475,7 @@ class _HomePageState extends State<HomePage> {
                 Text(
                   task.title,
                   style: TextStyle(
+                    color: colors.taskCardText,
                     fontWeight: FontWeight.w700,
                     decoration: task.completed ? TextDecoration.lineThrough : null,
                   ),
@@ -1382,547 +1501,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Future<void> _showContainerDetailsDialog(TaskListItem taskList) async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF0E1830), Color(0xFF15233F)],
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: _colorFromId(taskList.colorId, fallbackId: 1)
-                    .withValues(alpha: 0.55),
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x55000000),
-                  blurRadius: 32,
-                  offset: Offset(0, 24),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 24,
-                      backgroundColor: _colorFromId(taskList.colorId, fallbackId: 1),
-                      child: Icon(
-                        _containerIcon(taskList.containerType),
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            taskList.name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            "${_containerTypeLabel(taskList.containerType)} | ${taskList.tasks.length} elementos",
-                            style: const TextStyle(
-                              color: Color(0xFF9FB0D0),
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      icon: const Icon(Icons.close, color: Colors.white),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Expanded(
-                  child: taskList.tasks.isEmpty
-                      ? Center(
-                          child: Text(
-                            "Este contenedor aun no tiene contenido.",
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.72),
-                              fontSize: 16,
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          itemCount: taskList.tasks.length,
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final task = taskList.tasks[index];
-                            return _buildContainerDetailItem(taskList, task);
-                          },
-                        ),
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text(
-                        "Cerrar",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                    const Spacer(),
-                    FilledButton.icon(
-                      onPressed: () {
-                        Navigator.of(dialogContext).pop();
-                        _showTaskDialog(initialTaskListId: taskList.id);
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _colorFromId(taskList.colorId, fallbackId: 1),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text("Nuevo elemento"),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _showContainersOverviewDialog() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final orderedTaskLists = _orderedTaskLists();
-
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 860, maxHeight: 760),
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: const Color(0xF0141C31),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 36,
-                  offset: Offset(0, 24),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Contenedores",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            "Pulsa un avatar en la escena o gestiona aqui tus contenedores.",
-                            style: TextStyle(
-                              color: Color(0xFF9FB0D0),
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      icon: const Icon(Icons.close, color: Colors.white),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Expanded(
-                  child: orderedTaskLists.isEmpty
-                      ? Center(
-                          child: Text(
-                            "Todavia no tienes contenedores.",
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.74),
-                              fontSize: 16,
-                            ),
-                          ),
-                        )
-                      : ListView(
-                          children: orderedTaskLists.map(_buildContainerCard).toList(),
-                        ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text(
-                        "Cerrar",
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                    const Spacer(),
-                    FilledButton.icon(
-                      onPressed: () {
-                        Navigator.of(dialogContext).pop();
-                        _showListDialog();
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF4C8DFF),
-                        foregroundColor: Colors.white,
-                      ),
-                      icon: const Icon(Icons.add),
-                      label: const Text("Nuevo contenedor"),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildContainerDetailItem(TaskListItem taskList, TaskItem task) {
-    if (taskList.containerType == "notes") {
-      final content = task.content.isEmpty ? task.title : task.content;
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Nota",
-              style: TextStyle(
-                color: Color(0xFF9FB0D0),
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              content,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (taskList.containerType == "reminder") {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              task.title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              task.reminderAt == null
-                  ? "Sin fecha"
-                  : _formatDateTime(task.reminderAt!),
-              style: const TextStyle(
-                color: Color(0xFFFFB38A),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            task.completed ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: task.completed ? const Color(0xFF67F2AA) : Colors.white70,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  task.title,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    decoration: task.completed ? TextDecoration.lineThrough : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeroPanel(int totalItems) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xCC13213B), Color(0xAA091223)],
-        ),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 30,
-            offset: Offset(0, 20),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: const Text(
-              "THREE HOME",
-              style: TextStyle(
-                color: Color(0xFF9AC7FF),
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            "Tu espacio 3D para tareas, recordatorios y notas",
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            "El fondo usa una escena Three.js inspirada en la home demo y representa tus contenedores en orbita.",
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.78),
-              fontSize: 15,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _buildMetricChip("Contenedores", _taskLists.length.toString()),
-              _buildMetricChip("Elementos", totalItems.toString()),
-              _buildMetricChip(
-                "Estado",
-                _isLoading ? "Cargando" : (_errorMessage == null ? "Activo" : "Error"),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetricChip(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.65),
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildManagementPanel() {
-    final orderedTaskLists = _orderedTaskLists();
-    final selectedTaskList = _selectedTaskListId == null
-        ? null
-        : _findTaskListById(_selectedTaskListId!);
-    final selectionSubtitle = selectedTaskList == null
-        ? "Gestiona lo que ves flotando en la escena"
-        : "Seleccionado: ${selectedTaskList.name}";
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xB0121729),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x40000000),
-            blurRadius: 26,
-            offset: Offset(0, 18),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Panel de control",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        selectionSubtitle,
-                        style: TextStyle(
-                          color: Color(0xFF9AA8C7),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: _loadTaskLists,
-                  tooltip: "Actualizar datos",
-                  icon: const Icon(Icons.sync_rounded, color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: Color(0x26FFFFFF)),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadTaskLists,
-              child: ListView(
-                padding: const EdgeInsets.all(18),
-                children: [
-                  if (_isLoading)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 48),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_errorMessage != null)
-                    _buildPanelMessage(
-                      icon: Icons.error_outline,
-                      title: "No se pudo cargar el entorno",
-                      body: _errorMessage!,
-                      actionLabel: "Reintentar",
-                      onPressed: _loadTaskLists,
-                    )
-                  else if (_taskLists.isEmpty)
-                    _buildPanelMessage(
-                      icon: Icons.wb_twilight_outlined,
-                      title: "Aun no hay elementos en orbita",
-                      body: "Crea tu primer contenedor y lo veras aparecer en el entorno 3D.",
-                      actionLabel: "Crear contenedor",
-                      onPressed: _showListDialog,
-                    )
-                  else
-                    ...orderedTaskLists.map(_buildContainerCard),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildPanelMessage({
     required IconData icon,
     required String title,
@@ -1930,21 +1508,22 @@ class _HomePageState extends State<HomePage> {
     required String actionLabel,
     required VoidCallback onPressed,
   }) {
+    final colors = _homeColors(context);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
+        color: colors.panelMessageBackground,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: Colors.white70),
+          Icon(icon, size: 44, color: colors.chromeMuted),
           const SizedBox(height: 12),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: colors.chromeText,
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
@@ -1953,14 +1532,14 @@ class _HomePageState extends State<HomePage> {
           Text(
             body,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFB7C0D8), height: 1.5),
+            style: TextStyle(color: colors.chromeMuted, height: 1.5),
           ),
           const SizedBox(height: 14),
           FilledButton(
             onPressed: onPressed,
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF4C8DFF),
-              foregroundColor: Colors.white,
+              backgroundColor: colors.fab,
+              foregroundColor: colors.fabText,
             ),
             child: Text(actionLabel),
           ),
@@ -1969,93 +1548,9 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildContainerCard(TaskListItem taskList) {
-    final isSelected = taskList.id == _selectedTaskListId;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: isSelected ? 0.12 : 0.06),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: _colorFromId(taskList.colorId, fallbackId: 1).withValues(
-            alpha: isSelected ? 0.75 : 0.38,
-          ),
-        ),
-      ),
-      child: ExpansionTile(
-        key: ValueKey('container-${taskList.id}-$isSelected'),
-        initiallyExpanded: isSelected,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-        iconColor: Colors.white,
-        collapsedIconColor: Colors.white70,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        collapsedShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
-        onExpansionChanged: (isExpanded) {
-          if (isExpanded) {
-            _selectTaskList(taskList.id);
-          }
-        },
-        leading: CircleAvatar(
-          backgroundColor: _colorFromId(taskList.colorId, fallbackId: 1),
-          child: Icon(_containerIcon(taskList.containerType), color: Colors.white),
-        ),
-        title: Text(
-          taskList.name,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        subtitle: Text(
-          "${_containerTypeLabel(taskList.containerType)} • ${taskList.tasks.length} items",
-          style: const TextStyle(color: Color(0xFF9FB0D0)),
-        ),
-        trailing: Wrap(
-          spacing: 2,
-          children: [
-            IconButton(
-              tooltip: "Nuevo elemento",
-              onPressed: () => _showTaskDialog(initialTaskListId: taskList.id),
-              icon: const Icon(Icons.add_task, color: Colors.white),
-            ),
-            IconButton(
-              tooltip: "Editar contenedor",
-              onPressed: () => _showListDialog(taskList: taskList),
-              icon: const Icon(Icons.edit_outlined, color: Colors.white),
-            ),
-            IconButton(
-              tooltip: "Eliminar contenedor",
-              onPressed: () => _deleteTaskList(taskList),
-              icon: const Icon(Icons.delete_outline, color: Colors.white),
-            ),
-          ],
-        ),
-        children: [
-          if (taskList.tasks.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(
-                "Este ${_containerTypeLabel(taskList.containerType).toLowerCase()} aun no tiene contenido.",
-                style: const TextStyle(color: Color(0xFFD4DCF0)),
-              ),
-            )
-          else
-            ...taskList.tasks.map((task) => _buildTaskCard(taskList, task)),
-        ],
-      ),
-    );
-  }
 
   Widget _buildSelectedContainerPanel({required bool compact}) {
+    final colors = _homeColors(context);
     final selectedTaskList = _selectedTaskListId == null
         ? null
         : _findTaskListById(_selectedTaskListId!);
@@ -2063,14 +1558,14 @@ class _HomePageState extends State<HomePage> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: const Color(0xE6141C31),
+        color: colors.panelBackground,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-        boxShadow: const [
+        border: Border.all(color: colors.panelBorder),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x55000000),
+            color: colors.panelShadow,
             blurRadius: 32,
-            offset: Offset(0, 20),
+            offset: const Offset(0, 20),
           ),
         ],
       ),
@@ -2110,14 +1605,14 @@ class _HomePageState extends State<HomePage> {
                       Icon(
                         Icons.touch_app_outlined,
                         size: 42,
-                        color: Colors.white.withValues(alpha: 0.72),
+                        color: colors.chromeMuted,
                       ),
                       const SizedBox(height: 14),
-                      const Text(
+                      Text(
                         "Selecciona un avatar",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: colors.chromeText,
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
                         ),
@@ -2129,7 +1624,7 @@ class _HomePageState extends State<HomePage> {
                             : "Haz clic en cualquier avatar de la escena para abrir aqui su contenedor y editar su contenido.",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.74),
+                          color: colors.chromeMuted,
                           height: 1.5,
                         ),
                       ),
@@ -2157,8 +1652,8 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text(
                         selectedTaskList.name,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: colors.chromeText,
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
                         ),
@@ -2166,8 +1661,8 @@ class _HomePageState extends State<HomePage> {
                       const SizedBox(height: 4),
                       Text(
                         "${_containerTypeLabel(selectedTaskList.containerType)} | ${selectedTaskList.tasks.length} elementos",
-                        style: const TextStyle(
-                          color: Color(0xFF9FB0D0),
+                        style: TextStyle(
+                          color: colors.chromeMuted,
                           fontSize: 14,
                         ),
                       ),
@@ -2193,9 +1688,9 @@ class _HomePageState extends State<HomePage> {
                 OutlinedButton.icon(
                   onPressed: () => _showListDialog(taskList: selectedTaskList),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: colors.chromeText,
                     side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.28),
+                      color: colors.chromeBorder,
                     ),
                   ),
                   icon: const Icon(Icons.edit_outlined),
@@ -2204,8 +1699,8 @@ class _HomePageState extends State<HomePage> {
                 OutlinedButton.icon(
                   onPressed: () => _deleteTaskList(selectedTaskList),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFFFB4B4),
-                    side: const BorderSide(color: Color(0x55FF8A8A)),
+                    foregroundColor: colors.destructiveText,
+                    side: BorderSide(color: colors.destructiveBorder),
                   ),
                   icon: const Icon(Icons.delete_outline),
                   label: const Text("Eliminar"),
@@ -2213,7 +1708,7 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
             const SizedBox(height: 18),
-            const Divider(height: 1, color: Color(0x26FFFFFF)),
+            Divider(height: 1, color: colors.chromeBorder),
             const SizedBox(height: 18),
             Expanded(
               child: selectedTaskList.tasks.isEmpty
@@ -2222,7 +1717,7 @@ class _HomePageState extends State<HomePage> {
                         "Este contenedor aun no tiene contenido.",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.74),
+                          color: colors.chromeMuted,
                           fontSize: 16,
                         ),
                       ),
@@ -2254,8 +1749,50 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildThemeButton({
+    required _HomeVisualColors colors,
+    required bool isDarkMode,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(100),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: colors.chromeSurface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: colors.chromeBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              color: colors.chromeText,
+              size: 21,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              isDarkMode ? "Claro" : "Oscuro",
+              style: TextStyle(
+                color: colors.chromeText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final authThemeController = AuthThemeScope.of(context);
+    final isDarkMode = authThemeController.isDarkMode;
+    final colors = _homeColors(context);
     final totalItems = _taskLists.fold<int>(
       0,
       (sum, taskList) => sum + taskList.tasks.length,
@@ -2267,13 +1804,23 @@ class _HomePageState extends State<HomePage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         return Scaffold(
-          backgroundColor: const Color(0xFF050816),
+          backgroundColor: colors.background,
           extendBodyBehindAppBar: true,
           appBar: AppBar(
-            backgroundColor: Colors.black.withValues(alpha: 0.16),
-            foregroundColor: Colors.white,
+            backgroundColor: colors.appBarBackground,
+            foregroundColor: colors.chromeText,
             elevation: 0,
             actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Center(
+                  child: _buildThemeButton(
+                    colors: colors,
+                    isDarkMode: isDarkMode,
+                    onTap: authThemeController.toggleTheme,
+                  ),
+                ),
+              ),
               IconButton(
                 icon: const Icon(Icons.logout),
                 tooltip: "Cerrar sesion",
@@ -2283,8 +1830,8 @@ class _HomePageState extends State<HomePage> {
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _showListDialog,
-            backgroundColor: const Color(0xFF4C8DFF),
-            foregroundColor: Colors.white,
+            backgroundColor: colors.fab,
+            foregroundColor: colors.fabText,
             icon: const Icon(Icons.add_box_outlined),
             label: const Text("Nuevo contenedor"),
           ),
@@ -2294,6 +1841,7 @@ class _HomePageState extends State<HomePage> {
                 child: ThreeHomeScene(
                   taskLists: _taskLists,
                   colorHexById: _sceneColorHexById(),
+                  isDarkMode: isDarkMode,
                   selectedContainerId: _selectedTaskListId,
                   interactionBlocked: _isSceneInteractionBlocked,
                   onContainerSelected: (id) {
@@ -2309,9 +1857,9 @@ class _HomePageState extends State<HomePage> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          const Color(0xFF030712).withValues(alpha: 0.30),
-                          const Color(0xFF06142C).withValues(alpha: 0.08),
-                          const Color(0xFF02040A).withValues(alpha: 0.36),
+                          colors.overlayTop,
+                          colors.overlayMid,
+                          colors.overlayBottom,
                         ],
                       ),
                     ),
@@ -2339,32 +1887,32 @@ class _HomePageState extends State<HomePage> {
                                           vertical: 14,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xAA091223),
+                                          color: colors.chromeSurface,
                                           borderRadius: BorderRadius.circular(22),
                                           border: Border.all(
-                                            color: Colors.white.withValues(alpha: 0.12),
+                                            color: colors.chromeBorder,
                                           ),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(
+                                            Icon(
                                               Icons.account_tree_outlined,
-                                              color: Color(0xFF9AC7FF),
+                                              color: colors.infoAccent,
                                             ),
                                             const SizedBox(width: 10),
                                             Text(
                                               "${_taskLists.length} contenedores",
-                                              style: const TextStyle(
-                                                color: Colors.white,
+                                              style: TextStyle(
+                                                color: colors.chromeText,
                                                 fontWeight: FontWeight.w700,
                                               ),
                                             ),
                                             const SizedBox(width: 14),
                                             Text(
                                               "$totalItems elementos",
-                                              style: const TextStyle(
-                                                color: Color(0xFF9FB0D0),
+                                              style: TextStyle(
+                                                color: colors.chromeMuted,
                                               ),
                                             ),
                                           ],
@@ -2394,13 +1942,13 @@ class _HomePageState extends State<HomePage> {
                                             children: [
                                               Icon(
                                                 _containerIcon(selectedTaskList.containerType),
-                                                color: Colors.white,
+                                                color: colors.chromeText,
                                               ),
                                               const SizedBox(width: 10),
                                               Text(
                                                 selectedTaskList.name,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
+                                                style: TextStyle(
+                                                  color: colors.chromeText,
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                               ),
@@ -2418,18 +1966,18 @@ class _HomePageState extends State<HomePage> {
                                         vertical: 14,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xB0091120),
+                                        color: colors.chromeSurface,
                                         borderRadius: BorderRadius.circular(22),
                                         border: Border.all(
-                                          color: Colors.white.withValues(alpha: 0.10),
+                                          color: colors.chromeBorder,
                                         ),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(
+                                          Icon(
                                             Icons.auto_awesome,
-                                            color: Color(0xFFFFB38A),
+                                            color: colors.warmAccent,
                                           ),
                                           const SizedBox(width: 10),
                                           Text(
@@ -2437,7 +1985,7 @@ class _HomePageState extends State<HomePage> {
                                                 ? "Selecciona un avatar para abrir su contenedor"
                                                 : _errorMessage!,
                                             style: TextStyle(
-                                              color: Colors.white.withValues(alpha: 0.86),
+                                              color: colors.chromeText,
                                             ),
                                           ),
                                         ],
@@ -2471,31 +2019,31 @@ class _HomePageState extends State<HomePage> {
                                     vertical: 14,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xAA091223),
+                                    color: colors.chromeSurface,
                                     borderRadius: BorderRadius.circular(22),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.12),
+                                      color: colors.chromeBorder,
                                     ),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.account_tree_outlined,
-                                        color: Color(0xFF9AC7FF),
+                                        color: colors.infoAccent,
                                       ),
                                       const SizedBox(width: 10),
                                       Text(
                                         "${_taskLists.length} contenedores",
-                                        style: const TextStyle(
-                                          color: Colors.white,
+                                        style: TextStyle(
+                                          color: colors.chromeText,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                       const SizedBox(width: 14),
                                       Text(
                                         "$totalItems elementos",
-                                        style: const TextStyle(color: Color(0xFF9FB0D0)),
+                                        style: TextStyle(color: colors.chromeMuted),
                                       ),
                                     ],
                                   ),
