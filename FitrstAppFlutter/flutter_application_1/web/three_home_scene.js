@@ -9,6 +9,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   const ENVIRONMENT_MODEL_URL = 'models/plataforma.glb';
   const DOWN = new THREE.Vector3(0, -1, 0);
   const TEMP_DIRECTION = new THREE.Vector3();
+  const TEMP_GROUND_ORIGIN = new THREE.Vector3();
+  const TEMP_WORLD_NORMAL = new THREE.Vector3();
   const WALK_SURFACE_PADDING = 0.7;
   const WALK_TARGET_ATTEMPTS = 18;
   const WALK_REACH_THRESHOLD = 0.22;
@@ -20,6 +22,9 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   const AVATAR_COLLIDER_RADIUS = 0.55;
   const AVATAR_COLLIDER_HEIGHT = 0.5;
   const AVATAR_COLLIDER_OFFSET_Y = 0.8;
+  const DEFAULT_AVATAR_EMISSIVE_INTENSITY = 0.18;
+  const SELECTED_AVATAR_EMISSIVE_INTENSITY = 0.46;
+  const AVATAR_COLLIDER_COLOR = 0x66e0ff;
   let avatarTemplatePromise = null;
   let environmentTemplatePromise = null;
 
@@ -164,16 +169,28 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     material.dispose();
   }
 
+  function forEachMaterial(materialOrMaterials, callback) {
+    if (!materialOrMaterials) {
+      return;
+    }
+
+    const materials = Array.isArray(materialOrMaterials)
+      ? materialOrMaterials
+      : [materialOrMaterials];
+
+    materials.forEach((material) => {
+      if (material) {
+        callback(material);
+      }
+    });
+  }
+
   function disposeObject(object) {
     object.traverse((child) => {
       if (child.geometry) {
         child.geometry.dispose();
       }
-      if (Array.isArray(child.material)) {
-        child.material.forEach(disposeMaterial);
-      } else if (child.material) {
-        disposeMaterial(child.material);
-      }
+      forEachMaterial(child.material, disposeMaterial);
     });
   }
 
@@ -217,6 +234,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     halo.rotation.x = Math.PI / 2;
     halo.position.y = 0.14;
     group.add(halo);
+    group.userData.halo = halo;
 
     return group;
   }
@@ -411,11 +429,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       child.receiveShadow = true;
       child.frustumCulled = false;
 
-      const materials = Array.isArray(child.material)
-        ? child.material
-        : [child.material];
-
-      materials.forEach((material) => {
+      forEachMaterial(child.material, (material) => {
         if (!material) {
           return;
         }
@@ -425,7 +439,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
         if ('emissive' in material) {
           material.emissive = new THREE.Color(accent);
-          material.emissiveIntensity = 0.18;
+          material.emissiveIntensity = DEFAULT_AVATAR_EMISSIVE_INTENSITY;
         }
       });
     });
@@ -481,11 +495,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       child.receiveShadow = true;
       child.frustumCulled = false;
 
-      const materials = Array.isArray(child.material)
-        ? child.material
-        : [child.material];
-
-      materials.forEach((material) => {
+      forEachMaterial(child.material, (material) => {
         if (!material) {
           return;
         }
@@ -549,23 +559,28 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
 
     const originY = state.environment.maxProbeY || GROUND_PROBE_HEIGHT;
-    state.groundRaycaster.set(new THREE.Vector3(x, originY, z), DOWN);
+    TEMP_GROUND_ORIGIN.set(x, originY, z);
+    state.groundRaycaster.set(TEMP_GROUND_ORIGIN, DOWN);
     state.groundRaycaster.far = GROUND_PROBE_DEPTH + originY;
     const hits = state.groundRaycaster.intersectObjects(meshes, true);
-    const validHits = hits.filter((hit) => {
+    let nearestGroundHit = null;
+
+    hits.forEach((hit) => {
       if (!Number.isFinite(hit.point?.y) || !hit.face) {
-        return false;
+        return;
       }
 
-      const worldNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-      return worldNormal.y > 0.45;
+      TEMP_WORLD_NORMAL.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+      if (TEMP_WORLD_NORMAL.y <= 0.45) {
+        return;
+      }
+
+      if (!nearestGroundHit || hit.point.y < nearestGroundHit.point.y) {
+        nearestGroundHit = hit;
+      }
     });
 
-    if (!validHits.length) {
-      return null;
-    }
-
-    return validHits.reduce((lowest, hit) => (hit.point.y < lowest.point.y ? hit : lowest));
+    return nearestGroundHit;
   }
 
   function isInsideWalkBounds(state, x, z) {
@@ -655,6 +670,21 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
   }
 
+  function settleAvatarMotion(state, avatar, delta, nextIdleTimer = null) {
+    const motion = avatar.userData.motion;
+    if (!motion) {
+      return;
+    }
+
+    motion.target = null;
+    if (nextIdleTimer !== null) {
+      motion.idleTimer = nextIdleTimer;
+    }
+    motion.moveBlend = damp(motion.moveBlend, 0, delta, ANIMATION_SMOOTHING);
+    snapAvatarToGround(state, avatar);
+    updateAvatarAnimation(avatar, delta, false);
+  }
+
   function updateAvatarMotion(state, avatar, delta) {
     const motion = avatar.userData.motion;
     if (!motion) {
@@ -662,11 +692,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
 
     if (avatar.userData.listId === state.selectedContainerId) {
-      motion.target = null;
       motion.idleTimer = Math.max(motion.idleTimer, 0.4);
-      snapAvatarToGround(state, avatar);
-      motion.moveBlend = damp(motion.moveBlend, 0, delta, ANIMATION_SMOOTHING);
-      updateAvatarAnimation(avatar, delta, false);
+      settleAvatarMotion(state, avatar, delta);
       return;
     }
 
@@ -685,9 +712,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
 
     if (!motion.target) {
-      snapAvatarToGround(state, avatar);
-      motion.moveBlend = damp(motion.moveBlend, 0, delta, ANIMATION_SMOOTHING);
-      updateAvatarAnimation(avatar, delta, false);
+      settleAvatarMotion(state, avatar, delta);
       return;
     }
 
@@ -699,11 +724,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const distance = TEMP_DIRECTION.length();
 
     if (distance <= WALK_REACH_THRESHOLD) {
-      motion.target = null;
-      motion.idleTimer = randomBetween(WALK_IDLE_MIN, WALK_IDLE_MAX);
-      motion.moveBlend = damp(motion.moveBlend, 0, delta, ANIMATION_SMOOTHING);
-      snapAvatarToGround(state, avatar);
-      updateAvatarAnimation(avatar, delta, false);
+      settleAvatarMotion(state, avatar, delta, randomBetween(WALK_IDLE_MIN, WALK_IDLE_MAX));
       return;
     }
 
@@ -713,21 +734,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const candidateZ = motion.position.z + TEMP_DIRECTION.z * step;
 
     if (!isInsideWalkBounds(state, candidateX, candidateZ)) {
-      motion.target = null;
-      motion.idleTimer = randomBetween(0.4, 1.2);
-      motion.moveBlend = damp(motion.moveBlend, 0, delta, ANIMATION_SMOOTHING);
-      snapAvatarToGround(state, avatar);
-      updateAvatarAnimation(avatar, delta, false);
+      settleAvatarMotion(state, avatar, delta, randomBetween(0.4, 1.2));
       return;
     }
 
     const groundHit = sampleGround(state, candidateX, candidateZ);
     if (!groundHit) {
-      motion.target = null;
-      motion.idleTimer = randomBetween(0.6, 1.4);
-      motion.moveBlend = damp(motion.moveBlend, 0, delta, ANIMATION_SMOOTHING);
-      snapAvatarToGround(state, avatar);
-      updateAvatarAnimation(avatar, delta, false);
+      settleAvatarMotion(state, avatar, delta, randomBetween(0.6, 1.4));
       return;
     }
 
@@ -739,6 +752,24 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
     motion.moveBlend = damp(motion.moveBlend, 1, delta, ANIMATION_SMOOTHING);
     updateAvatarAnimation(avatar, delta, true);
+  }
+
+  function collectAvatarSelectionMaterials(root) {
+    const materials = [];
+    const seenMaterials = new Set();
+
+    root.traverse((child) => {
+      forEachMaterial(child.material, (material) => {
+        if (!('emissiveIntensity' in material) || seenMaterials.has(material)) {
+          return;
+        }
+
+        seenMaterials.add(material);
+        materials.push(material);
+      });
+    });
+
+    return materials;
   }
 
   function buildAvatarNode(list, index, total, template) {
@@ -760,11 +791,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.add(avatarVisual.node);
     root.userData.avatarVisual = avatarVisual.node;
     root.userData.animation = avatarVisual.animation;
+    root.userData.halo = avatarVisual.node.userData?.halo || null;
 
     const selectionCollider = new THREE.Mesh(
       new THREE.CapsuleGeometry(AVATAR_COLLIDER_RADIUS, AVATAR_COLLIDER_HEIGHT, 8, 16),
       new THREE.MeshBasicMaterial({
-        color: 0x66e0ff,
+        color: AVATAR_COLLIDER_COLOR,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -787,6 +819,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.traverse((child) => {
       child.userData.avatarRoot = root;
     });
+    root.userData.selectionMaterials = collectAvatarSelectionMaterials(root);
 
     return root;
   }
@@ -912,6 +945,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     });
 
     state.avatars = nextAvatars;
+    refreshSelectionStyles(state, true);
   }
 
   function ensureSize(state) {
@@ -928,8 +962,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     state.renderer.setSize(width, height, false);
   }
 
-  function applyAvatarSelection(avatar, isSelected) {
+  function applyAvatarSelection(avatar, isSelected, force = false) {
     if (!avatar) return;
+    if (!force && avatar.userData.isSelected === isSelected) {
+      return;
+    }
+
+    avatar.userData.isSelected = isSelected;
 
     if (avatar.userData.pedestal) {
       avatar.userData.pedestal.material.emissiveIntensity = isSelected ? 0.38 : 0.14;
@@ -939,26 +978,23 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       avatar.userData.halo.scale.setScalar(isSelected ? 1.12 : 1);
     }
 
-    avatar.traverse((child) => {
-      if (!child.material) {
-        return;
-      }
-      const materials = Array.isArray(child.material)
-        ? child.material
-        : [child.material];
-
-      materials.forEach((material) => {
-        if (!material || !('emissiveIntensity' in material)) {
-          return;
-        }
-        material.emissiveIntensity = isSelected ? 0.46 : 0.18;
-      });
+    const selectionMaterials = avatar.userData.selectionMaterials || [];
+    selectionMaterials.forEach((material) => {
+      material.emissiveIntensity = isSelected
+        ? SELECTED_AVATAR_EMISSIVE_INTENSITY
+        : DEFAULT_AVATAR_EMISSIVE_INTENSITY;
     });
   }
 
-  function updateSelectionStyles(state) {
+  function refreshSelectionStyles(state, force = false) {
+    const selectedContainerId = state.selectedContainerId ?? null;
+    if (!force && state.lastSelectedContainerId === selectedContainerId) {
+      return;
+    }
+
+    state.lastSelectedContainerId = selectedContainerId;
     state.avatars.forEach((avatar) => {
-      applyAvatarSelection(avatar, avatar.userData.listId === state.selectedContainerId);
+      applyAvatarSelection(avatar, avatar.userData.listId === selectedContainerId, force);
     });
   }
 
@@ -969,7 +1005,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       return;
     }
 
-    material.color.setHex(0x66e0ff);
+    material.color.setHex(AVATAR_COLLIDER_COLOR);
     material.opacity = isVisible ? 0.3 : 0;
   }
 
@@ -1046,7 +1082,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   }
 
   function applySceneTheme(state, isDarkMode) {
-    state.isDarkMode = Boolean(isDarkMode);
+    const nextIsDarkMode = Boolean(isDarkMode);
+    if (state.hasAppliedTheme && state.isDarkMode === nextIsDarkMode) {
+      return;
+    }
+
+    state.isDarkMode = nextIsDarkMode;
+    state.hasAppliedTheme = true;
     const theme = getSceneTheme(state.isDarkMode);
 
     state.scene.background = new THREE.Color(theme.background);
@@ -1103,6 +1145,22 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     return validHit ? validHit.object.userData.avatarRoot : null;
   }
 
+  function dispatchSelectionEvent(state, containerId) {
+    window.dispatchEvent(
+      new CustomEvent('three-home-select', {
+        detail: {
+          hostId: state.hostId,
+          containerId,
+        },
+      })
+    );
+  }
+
+  function setSelectedContainer(state, containerId) {
+    state.selectedContainerId = containerId ?? null;
+    refreshSelectionStyles(state);
+  }
+
   function updatePointerFromEvent(state, event) {
     const rect = state.host.getBoundingClientRect();
     state.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1133,7 +1191,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       state.camera.lookAt(0, 1.6, 0);
     }
 
-    updateSelectionStyles(state);
     state.renderer.render(state.scene, state.camera);
   }
 
@@ -1200,7 +1257,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       camera,
       controls,
       renderer,
-      isDarkMode: true,
+      isDarkMode: null,
+      hasAppliedTheme: false,
       ambientLight: ambient,
       hemiLight: hemi,
       keyLight: key,
@@ -1225,6 +1283,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       rebuildToken: 0,
       lastListsSignature: '',
       selectedContainerId: null,
+      lastSelectedContainerId: undefined,
       interactionBlocked: false,
       showAvatarColliders: false,
       onPointerMove(event) {
@@ -1247,27 +1306,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         updatePointerFromEvent(state, event);
         const avatar = pickAvatarRoot(state);
         if (!avatar) {
-          state.selectedContainerId = null;
-          window.dispatchEvent(
-            new CustomEvent('three-home-select', {
-              detail: {
-                hostId: state.hostId,
-                containerId: null,
-              },
-            })
-          );
+          setSelectedContainer(state, null);
+          dispatchSelectionEvent(state, null);
           return;
         }
 
-        state.selectedContainerId = avatar.userData.listId;
-        window.dispatchEvent(
-          new CustomEvent('three-home-select', {
-            detail: {
-              hostId: state.hostId,
-              containerId: avatar.userData.listId,
-            },
-          })
-        );
+        setSelectedContainer(state, avatar.userData.listId);
+        dispatchSelectionEvent(state, avatar.userData.listId);
       },
       onKeyDown(event) {
         if ((event.key || '').toLowerCase() !== 'c' || event.repeat) {
@@ -1280,6 +1325,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     };
 
     applySceneTheme(state, true);
+    refreshSelectionStyles(state, true);
 
     host.addEventListener('pointermove', state.onPointerMove);
     host.addEventListener('pointerleave', state.onPointerLeave);
@@ -1314,7 +1360,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
 
     applySceneTheme(state, payload.isDarkMode ?? true);
-    state.selectedContainerId = payload.selectedContainerId ?? null;
+    setSelectedContainer(state, payload.selectedContainerId ?? null);
     const lists = Array.isArray(payload.lists) ? payload.lists : [];
     const listsSignature = JSON.stringify(lists);
     if (listsSignature !== state.lastListsSignature) {
