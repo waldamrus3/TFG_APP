@@ -44,9 +44,6 @@ class ColorResponse(BaseModel):
 
 class TaskBase(BaseModel):
     title: str = Field(default="", max_length=255)
-    pos_x: float = 0.0
-    pos_y: float = 0.0
-    pos_z: float = 0.0
     color_id: int | None = None
     completed: bool = False
     reminder_at: datetime | None = None
@@ -88,12 +85,6 @@ class TaskListResponse(TaskListBase):
     tasks: list[TaskResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class PositionUpdate(BaseModel):
-    pos_x: float
-    pos_y: float
-    pos_z: float
 
 
 class WorldResponse(BaseModel):

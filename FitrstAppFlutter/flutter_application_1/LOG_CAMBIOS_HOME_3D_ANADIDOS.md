@@ -1,6 +1,6 @@
 # Log de Cambios Home 3D - Anadidos Recientes
 
-Periodo de trabajo: 30/04/2026 - 07/05/2026
+Periodo de trabajo: 30/04/2026 - 11/05/2026
 
 ## Objetivo
 
@@ -16,6 +16,9 @@ Documentar los cambios adicionales realizados sobre la pantalla `home` 3D despue
 - deteccion de suelo y limites del entorno
 - refinado visual de avatares y etiquetas
 - nueva logica de seleccion precisa sobre el avatar
+- foco de camara sobre el avatar seleccionado
+- gestos contextuales del avatar seleccionado
+- coloreado de ropa segun el color del contenedor
 
 ## Cambios implementados
 
@@ -216,6 +219,73 @@ Archivo implicado:
 Archivo implicado:
 - `web/three_home_scene.js`
 
+### 19. Foco de camara sobre el avatar seleccionado
+
+- Al seleccionar un avatar, la camara deja de mantenerse en el encuadre general y transiciona suavemente hacia una vista cercana del avatar.
+- Durante ese foco, el objetivo de `OrbitControls` se interpola para mantener el encuadre centrado en el avatar.
+- Al deseleccionar, la camara recupera suavemente la posicion y el `target` que tenia antes de entrar en modo foco.
+- Mientras el foco esta activo, se bloquean la rotacion y el zoom manuales para evitar que el encuadre contextual se rompa.
+
+Archivo implicado:
+- `web/three_home_scene.js`
+
+### 20. Orientacion del avatar seleccionado hacia la camara
+
+- El avatar seleccionado sigue quedando inmovil mientras su contenedor permanece abierto.
+- Ademas de detener su patrulla, ahora gira suavemente para mirar hacia la camara durante el modo foco.
+- Esto hace que la seleccion se perciba mas intencional y mejora la lectura del personaje dentro de la escena.
+
+Archivo implicado:
+- `web/three_home_scene.js`
+
+### 21. Reproduccion periodica de la animacion `waving`
+
+- El sistema de animacion del avatar se amplio para detectar clips compatibles con nombres como `wave`, `waving`, `hello` o `greet`.
+- Si el modelo dispone de uno de esos clips, el avatar seleccionado puede ejecutarlo de forma puntual mientras permanece enfocado.
+- La animacion se lanza de forma periodica con pausas aleatorias entre repeticiones para evitar un comportamiento mecanico.
+- Al deseleccionar el avatar, cualquier reproduccion activa de `waving` se cancela y el temporizador se reinicia.
+
+Archivo implicado:
+- `web/three_home_scene.js`
+
+### 22. Eliminacion del resaltado visual de seleccion
+
+- Se mantuvo la seleccion logica del avatar, pero se eliminaron los cambios visuales de resaltado asociados a esa seleccion.
+- El halo, el pedestal y la intensidad emisiva de los materiales ya no cambian al hacer clic sobre un avatar.
+- Con esto se conserva el foco de camara y la logica de seleccion sin alterar el aspecto base del conjunto de avatares.
+
+Archivo implicado:
+- `web/three_home_scene.js`
+
+### 23. Sustitucion del modelo de avatar por `avatarMeshRopa.glb`
+
+- La escena paso a usar un nuevo modelo llamado `web/models/avatarMeshRopa.glb`.
+- Este modelo incorpora un material especifico llamado `shirt`, pensado para variar el color de la ropa segun el contenedor.
+- El cambio se realizo manteniendo la misma logica general de clonacion, animacion y posicionamiento de avatares.
+
+Archivos implicados:
+- `web/models/avatarMeshRopa.glb`
+- `web/three_home_scene.js`
+
+### 24. Coloreado de la ropa del avatar segun el color del contenedor
+
+- Se anadio una logica especifica para localizar el material `shirt` dentro de cada clon del avatar.
+- Antes de aplicar el color, los materiales del mesh se clonan por avatar para evitar que varios personajes compartan el mismo estado visual.
+- El material `shirt` recibe el color del contenedor asociado, de modo que cada avatar puede mostrar una prenda coherente con su contenedor.
+- El resto de materiales del modelo mantiene su comportamiento original salvo el tinte emisivo ya existente.
+
+Archivo implicado:
+- `web/three_home_scene.js`
+
+### 25. Unificacion de la altura de la etiqueta superior del avatar
+
+- La posicion vertical del texto sobre el avatar estaba repetida en dos puntos distintos del codigo: al crear el avatar y al recrear la etiqueta tras un cambio de nombre.
+- Se sustituyo ese valor duplicado por una constante unica `AVATAR_LABEL_Y`.
+- Ahora cualquier ajuste futuro de la altura del texto se realiza desde un unico punto, reduciendo riesgo de inconsistencias.
+
+Archivo implicado:
+- `web/three_home_scene.js`
+
 ## Resumen funcional actual
 
 La `home` 3D dispone ahora de:
@@ -234,6 +304,11 @@ La `home` 3D dispone ahora de:
 - bloqueo del avatar seleccionado mientras su contenedor esta abierto
 - etiquetas superiores reducidas al nombre del contenedor
 - eliminacion de la plataforma circular bajo los avatares
+- foco automatico de camara sobre el avatar seleccionado
+- retorno suave de camara al deseleccionar
+- giro del avatar seleccionado hacia la camara
+- animacion contextual `waving` cuando el modelo la soporta
+- ropa del avatar coloreada segun el color del contenedor
 
 ## Archivos modificados en esta ampliacion
 
@@ -241,6 +316,7 @@ La `home` 3D dispone ahora de:
 - `lib/widgets/three_home_scene_web.dart`
 - `lib/widgets/three_home_scene_stub.dart`
 - `web/three_home_scene.js`
+- `web/models/avatarMeshRopa.glb`
 
 ## Estado actual
 
@@ -255,3 +331,8 @@ La `home` 3D dispone ahora de:
 - Seleccion por clic centrada en el avatar operativo
 - Congelacion del avatar seleccionado operativa
 - Eliminacion del reseteo de posicion al seleccionar operativa
+- Foco de camara contextual operativo
+- Retorno de camara al deseleccionar operativo
+- Giro del avatar seleccionado hacia camara operativo
+- Disparo periodico de `waving` operativo si el modelo aporta ese clip
+- Coloreado del material `shirt` segun contenedor operativo

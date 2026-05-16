@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'config/app_storage_keys.dart';
+
 class AuthThemeController extends ChangeNotifier {
-  static const String preferenceKey = "auth_dark_mode";
+  static const String preferenceKey = AppStorageKeys.authDarkMode;
 
   AuthThemeController({required bool initialDarkMode})
       : _isDarkMode = initialDarkMode;

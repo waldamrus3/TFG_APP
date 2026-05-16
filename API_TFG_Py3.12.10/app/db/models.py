@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
@@ -61,9 +61,6 @@ class TaskDB(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(255), index=True, nullable=False)
-    pos_x = Column(Float, default=0.0, nullable=False)
-    pos_y = Column(Float, default=0.0, nullable=False)
-    pos_z = Column(Float, default=0.0, nullable=False)
     color_id = Column(Integer, ForeignKey("colors.id"), index=True, nullable=False)
     completed = Column(Boolean, default=False, nullable=False)
     reminder_at = Column(DateTime(timezone=True), nullable=True)

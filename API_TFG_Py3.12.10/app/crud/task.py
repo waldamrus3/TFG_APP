@@ -4,7 +4,7 @@ from sqlalchemy.orm import selectinload
 
 from app.db.color_catalog import DEFAULT_TASK_COLOR, DEFAULT_TASK_LIST_COLOR
 from app.db.models import ColorDB, TaskDB, TaskListDB
-from app.schemas.schemas import PositionUpdate, TaskCreate, TaskListCreate
+from app.schemas.schemas import TaskCreate, TaskListCreate
 
 
 def get_tasks_by_user(db: Session, user_id: int) -> list[TaskDB]:
@@ -159,19 +159,6 @@ def update_task(db: Session, db_task: TaskDB, task: TaskCreate, task_list_id: in
         setattr(db_task, field, value)
     db_task.task_list_id = task_list_id
 
-    db.commit()
-    db.refresh(db_task)
-    return db_task
-
-
-def update_task_position(
-    db: Session,
-    db_task: TaskDB,
-    position: PositionUpdate,
-) -> TaskDB:
-    db_task.pos_x = position.pos_x
-    db_task.pos_y = position.pos_y
-    db_task.pos_z = position.pos_z
     db.commit()
     db.refresh(db_task)
     return db_task

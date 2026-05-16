@@ -15,13 +15,11 @@ from app.crud.task import (
     list_colors,
     update_task,
     update_task_list,
-    update_task_position,
 )
 from app.db.database import get_db
 from app.db.models import UserDB
 from app.schemas.schemas import (
     ColorResponse,
-    PositionUpdate,
     TaskCreate,
     TaskListCreate,
     TaskListResponse,
@@ -153,21 +151,6 @@ def update_task_endpoint(
         return update_task(db, db_task, updated_task, target_list_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.put("/tasks/{task_id}/position")
-def update_position_endpoint(
-    task_id: int,
-    position: PositionUpdate,
-    current_user: UserDB = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict[str, str]:
-    db_task = get_task_by_id(db, task_id, current_user.id)
-    if db_task is None:
-        raise HTTPException(status_code=404, detail="Tarea no encontrada")
-
-    update_task_position(db, db_task, position)
-    return {"message": "Posicion actualizada correctamente"}
 
 
 @router.delete("/tasks/{task_id}")

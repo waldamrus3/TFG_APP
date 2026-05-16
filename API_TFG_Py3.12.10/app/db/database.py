@@ -100,6 +100,11 @@ def ensure_schema() -> None:
                 _drop_legacy_color_column(connection, "tasks")
                 task_columns = set(task_columns)
                 task_columns.discard("color")
+            _drop_task_position_columns(
+                connection,
+                task_columns,
+                connection.dialect.name,
+            )
 
         _enforce_color_catalog(connection, table_names)
 
@@ -170,12 +175,6 @@ def _get_missing_task_column_statements(
 
     statements: list[str] = []
 
-    if "pos_x" not in task_columns:
-        statements.append("ALTER TABLE tasks ADD COLUMN pos_x FLOAT NOT NULL DEFAULT 0")
-    if "pos_y" not in task_columns:
-        statements.append("ALTER TABLE tasks ADD COLUMN pos_y FLOAT NOT NULL DEFAULT 0")
-    if "pos_z" not in task_columns:
-        statements.append("ALTER TABLE tasks ADD COLUMN pos_z FLOAT NOT NULL DEFAULT 0")
     if "color_id" not in task_columns:
         statements.append(f"ALTER TABLE tasks ADD COLUMN color_id {integer_type} NULL")
     if "completed" not in task_columns:
@@ -228,6 +227,30 @@ def _add_color_foreign_key(connection, *, table_name: str, constraint_name: str)
 
 def _drop_legacy_color_column(connection, table_name: str) -> None:
     connection.execute(text(f"ALTER TABLE {table_name} DROP COLUMN color"))
+
+
+def _drop_task_position_columns(
+    connection,
+    task_columns: set[str],
+    dialect_name: str,
+) -> None:
+    position_columns = [
+        column_name
+        for column_name in ("pos_x", "pos_y", "pos_z")
+        if column_name in task_columns
+    ]
+    if not position_columns:
+        return
+
+    if dialect_name == "sqlite":
+        for column_name in position_columns:
+            connection.execute(text(f"ALTER TABLE tasks DROP COLUMN {column_name}"))
+        return
+
+    drop_clause = ", ".join(
+        f"DROP COLUMN {column_name}" for column_name in position_columns
+    )
+    connection.execute(text(f"ALTER TABLE tasks {drop_clause}"))
 
 
 def _seed_color_catalog(connection) -> None:

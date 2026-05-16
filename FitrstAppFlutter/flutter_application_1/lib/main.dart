@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_theme_controller.dart';
+import 'config/app_storage_keys.dart';
 import 'pages/login_pantalla.dart';
 import 'pages/home_pantalla.dart';
 
@@ -31,7 +32,7 @@ class _MyAppState extends State<MyApp> {
 
   Future<bool> checkLogin() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString("token") != null;
+    return prefs.getString(AppStorageKeys.token) != null;
   }
 
   @override

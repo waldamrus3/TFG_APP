@@ -5,12 +5,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
 (() => {
   const scenes = new Map();
-  const MODEL_URL = 'models/avatar.glb';
-  const ENVIRONMENT_MODEL_URL = 'models/plataforma.glb';
+  const MODEL_URL = 'models/avatarMesh.glb';
+  const ENVIRONMENT_MODEL_URL = 'models/Plaza.glb';
   const DOWN = new THREE.Vector3(0, -1, 0);
   const TEMP_DIRECTION = new THREE.Vector3();
   const TEMP_GROUND_ORIGIN = new THREE.Vector3();
   const TEMP_WORLD_NORMAL = new THREE.Vector3();
+  const TEMP_CAMERA_OFFSET = new THREE.Vector3();
+  const TEMP_CAMERA_TARGET = new THREE.Vector3();
   const WALK_SURFACE_PADDING = 0.7;
   const WALK_TARGET_ATTEMPTS = 18;
   const WALK_REACH_THRESHOLD = 0.22;
@@ -22,9 +24,22 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   const AVATAR_COLLIDER_RADIUS = 0.55;
   const AVATAR_COLLIDER_HEIGHT = 0.5;
   const AVATAR_COLLIDER_OFFSET_Y = 0.8;
+  const AVATAR_LABEL_Y = 1.8;
   const DEFAULT_AVATAR_EMISSIVE_INTENSITY = 0.18;
-  const SELECTED_AVATAR_EMISSIVE_INTENSITY = 0.46;
   const AVATAR_COLLIDER_COLOR = 0x66e0ff;
+  const AVATAR_SHIRT_MATERIAL_NAME = 'shirt';
+  const DEFAULT_CAMERA_POSITION = Object.freeze({ x: 0, y: 1.8, z: 12.5 });
+  const DEFAULT_CAMERA_TARGET = Object.freeze({ x: 0, y: 1.6, z: 0 });
+  const CAMERA_FOCUS_DISTANCE = 3.25;
+  const CAMERA_FOCUS_HEIGHT = 1.2;
+  const CAMERA_FOCUS_TARGET_HEIGHT = 1.45;
+  const CAMERA_FOCUS_SMOOTHING = 5.5;
+  const AVATAR_FOCUS_ROTATION_SMOOTHING = 8.5;
+  const DEFAULT_SCENE_PAYLOAD = Object.freeze({
+    lists: [],
+    selectedContainerId: null,
+    isDarkMode: true,
+  });
   let avatarTemplatePromise = null;
   let environmentTemplatePromise = null;
 
@@ -40,6 +55,34 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   function dampAngle(current, target, delta, smoothing = 10) {
     const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
     return current + difference * (1 - Math.exp(-smoothing * delta));
+  }
+
+  function dampVector3(vector, target, delta, smoothing = 8) {
+    vector.x = damp(vector.x, target.x, delta, smoothing);
+    vector.y = damp(vector.y, target.y, delta, smoothing);
+    vector.z = damp(vector.z, target.z, delta, smoothing);
+    return vector;
+  }
+
+  function setVector3(vector, coords) {
+    vector.set(coords.x, coords.y, coords.z);
+    return vector;
+  }
+
+  function createDefaultCameraPosition() {
+    return new THREE.Vector3(
+      DEFAULT_CAMERA_POSITION.x,
+      DEFAULT_CAMERA_POSITION.y,
+      DEFAULT_CAMERA_POSITION.z
+    );
+  }
+
+  function createDefaultCameraTarget() {
+    return new THREE.Vector3(
+      DEFAULT_CAMERA_TARGET.x,
+      DEFAULT_CAMERA_TARGET.y,
+      DEFAULT_CAMERA_TARGET.z
+    );
   }
 
   function colorFromId(id) {
@@ -115,22 +158,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       || (list.colorId ? colorFromId(list.colorId) : colorFromName(list.color));
   }
 
-  function colorHexString(value) {
-    return `#${value.toString(16).padStart(6, '0')}`;
-  }
-
-  function typeLabel(type) {
-    switch (type) {
-      case 'reminder':
-        return 'Recordatorios';
-      case 'notes':
-        return 'Bloc de notas';
-      case 'task_list':
-      default:
-        return 'Lista de tareas';
-    }
-  }
-
   function createLabelSprite(title) {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -159,6 +186,13 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const sprite = new THREE.Sprite(material);
     sprite.scale.set(2.9, 0.55, 1);
     return sprite;
+  }
+
+  function createAvatarLabel(title) {
+    const label = createLabelSprite(title);
+    label.position.set(0, AVATAR_LABEL_Y, 0);
+    label.userData.ignoreSelection = true;
+    return label;
   }
 
   function disposeMaterial(material) {
@@ -396,27 +430,62 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     };
   }
 
-  function normalizeAvatarModel(model, accent, containerType) {
-    const wrapper = new THREE.Group();
-    wrapper.add(model);
+  function cloneMeshMaterials(mesh) {
+    if (!mesh?.material) {
+      return;
+    }
 
-    const initialBounds = new THREE.Box3().setFromObject(wrapper);
+    if (Array.isArray(mesh.material)) {
+      mesh.material = mesh.material.map((material) => (material ? material.clone() : material));
+      return;
+    }
+
+    mesh.material = mesh.material.clone();
+  }
+
+  function createSelectionCollider() {
+    const collider = new THREE.Mesh(
+      new THREE.CapsuleGeometry(AVATAR_COLLIDER_RADIUS, AVATAR_COLLIDER_HEIGHT, 8, 16),
+      new THREE.MeshBasicMaterial({
+        color: AVATAR_COLLIDER_COLOR,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      })
+    );
+    collider.position.set(0, AVATAR_COLLIDER_OFFSET_Y, 0);
+    collider.userData.pickCollider = true;
+    return collider;
+  }
+
+  function normalizeModelWrapper(wrapper, getScale, groundOffset) {
     const initialSize = new THREE.Vector3();
-    const initialCenter = new THREE.Vector3();
-    initialBounds.getSize(initialSize);
-    initialBounds.getCenter(initialCenter);
+    new THREE.Box3().setFromObject(wrapper).getSize(initialSize);
 
-    const maxSide = Math.max(initialSize.x, initialSize.y, initialSize.z) || 1;
-    const scale = 0.015 / maxSide;
-    wrapper.scale.setScalar(scale);
+    wrapper.scale.setScalar(getScale(initialSize));
 
     const scaledBounds = new THREE.Box3().setFromObject(wrapper);
-    const scaledCenter = new THREE.Vector3();
-    scaledBounds.getCenter(scaledCenter);
+    const scaledCenter = scaledBounds.getCenter(new THREE.Vector3());
     wrapper.position.set(-scaledCenter.x, 0, -scaledCenter.z);
 
     const groundedBounds = new THREE.Box3().setFromObject(wrapper);
-    wrapper.position.y = -groundedBounds.min.y + 0.2;
+    wrapper.position.y = -groundedBounds.min.y + groundOffset;
+  }
+
+  function applyCommonMeshSettings(mesh) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+  }
+
+  function normalizeAvatarModel(model, accent, containerType) {
+    const wrapper = new THREE.Group();
+    wrapper.add(model);
+    normalizeModelWrapper(
+      wrapper,
+      (size) => 0.015 / (Math.max(size.x, size.y, size.z) || 1),
+      0.2
+    );
 
     model.rotation.y = containerType === 'notes' ? 0.35 : 0;
 
@@ -425,9 +494,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         return;
       }
 
-      child.castShadow = true;
-      child.receiveShadow = true;
-      child.frustumCulled = false;
+      cloneMeshMaterials(child);
+      applyCommonMeshSettings(child);
 
       forEachMaterial(child.material, (material) => {
         if (!material) {
@@ -436,6 +504,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 
         material.roughness = 'roughness' in material ? Math.min(material.roughness, 0.55) : material.roughness;
         material.metalness = 'metalness' in material ? Math.max(material.metalness, 0.2) : material.metalness;
+
+        if ((material.name || '').toLowerCase() === AVATAR_SHIRT_MATERIAL_NAME) {
+          if ('color' in material && material.color) {
+            material.color.setHex(accent);
+          }
+        }
 
         if ('emissive' in material) {
           material.emissive = new THREE.Color(accent);
@@ -467,33 +541,18 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   function normalizeEnvironmentModel(model) {
     const wrapper = new THREE.Group();
     wrapper.add(model);
-
-    const initialBounds = new THREE.Box3().setFromObject(wrapper);
-    const initialSize = new THREE.Vector3();
-    const initialCenter = new THREE.Vector3();
-    initialBounds.getSize(initialSize);
-    initialBounds.getCenter(initialCenter);
-
-    const footprint = Math.max(initialSize.x, initialSize.z) || 1;
-    const scale = 16 / footprint;
-    wrapper.scale.setScalar(scale);
-
-    const scaledBounds = new THREE.Box3().setFromObject(wrapper);
-    const scaledCenter = new THREE.Vector3();
-    scaledBounds.getCenter(scaledCenter);
-    wrapper.position.set(-scaledCenter.x, 0, -scaledCenter.z);
-
-    const groundedBounds = new THREE.Box3().setFromObject(wrapper);
-    wrapper.position.y = -groundedBounds.min.y - 0.18;
+    normalizeModelWrapper(
+      wrapper,
+      (size) => 16 / (Math.max(size.x, size.z) || 1),
+      -0.18
+    );
 
     model.traverse((child) => {
       if (!child.isMesh) {
         return;
       }
 
-      child.castShadow = true;
-      child.receiveShadow = true;
-      child.frustumCulled = false;
+      applyCommonMeshSettings(child);
 
       forEachMaterial(child.material, (material) => {
         if (!material) {
@@ -685,6 +744,26 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     updateAvatarAnimation(avatar, delta, false);
   }
 
+  function updateSelectedAvatarPose(state, avatar, delta) {
+    TEMP_DIRECTION.set(
+      state.camera.position.x - avatar.position.x,
+      0,
+      state.camera.position.z - avatar.position.z
+    );
+
+    if (TEMP_DIRECTION.lengthSq() <= 0.0001) {
+      return;
+    }
+
+    const targetRotation = Math.atan2(TEMP_DIRECTION.x, TEMP_DIRECTION.z);
+    avatar.rotation.y = dampAngle(
+      avatar.rotation.y,
+      targetRotation,
+      delta,
+      AVATAR_FOCUS_ROTATION_SMOOTHING
+    );
+  }
+
   function updateAvatarMotion(state, avatar, delta) {
     const motion = avatar.userData.motion;
     if (!motion) {
@@ -694,6 +773,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     if (avatar.userData.listId === state.selectedContainerId) {
       motion.idleTimer = Math.max(motion.idleTimer, 0.4);
       settleAvatarMotion(state, avatar, delta);
+      updateSelectedAvatarPose(state, avatar, delta);
       return;
     }
 
@@ -754,26 +834,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     updateAvatarAnimation(avatar, delta, true);
   }
 
-  function collectAvatarSelectionMaterials(root) {
-    const materials = [];
-    const seenMaterials = new Set();
-
-    root.traverse((child) => {
-      forEachMaterial(child.material, (material) => {
-        if (!('emissiveIntensity' in material) || seenMaterials.has(material)) {
-          return;
-        }
-
-        seenMaterials.add(material);
-        materials.push(material);
-      });
-    });
-
-    return materials;
-  }
-
   function buildAvatarNode(list, index, total, template) {
-    const accent = colorFromList(list);
     const position = getAvatarPosition(index, total);
 
     const root = new THREE.Group();
@@ -793,23 +854,11 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.userData.animation = avatarVisual.animation;
     root.userData.halo = avatarVisual.node.userData?.halo || null;
 
-    const selectionCollider = new THREE.Mesh(
-      new THREE.CapsuleGeometry(AVATAR_COLLIDER_RADIUS, AVATAR_COLLIDER_HEIGHT, 8, 16),
-      new THREE.MeshBasicMaterial({
-        color: AVATAR_COLLIDER_COLOR,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      })
-    );
-    selectionCollider.position.set(0, AVATAR_COLLIDER_OFFSET_Y, 0);
-    selectionCollider.userData.pickCollider = true;
+    const selectionCollider = createSelectionCollider();
     root.add(selectionCollider);
     root.userData.selectionCollider = selectionCollider;
 
-    const label = createLabelSprite(list.name);
-    label.position.set(0, 3.55, 0);
-    label.userData.ignoreSelection = true;
+    const label = createAvatarLabel(list.name);
     root.add(label);
     root.userData.label = label;
 
@@ -819,7 +868,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     root.traverse((child) => {
       child.userData.avatarRoot = root;
     });
-    root.userData.selectionMaterials = collectAvatarSelectionMaterials(root);
 
     return root;
   }
@@ -831,9 +879,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       disposeObject(previousLabel);
     }
 
-    const label = createLabelSprite(name);
-    label.position.set(0, 3.55, 0);
-    label.userData.ignoreSelection = true;
+    const label = createAvatarLabel(name);
     avatar.add(label);
     avatar.userData.label = label;
     label.userData.avatarRoot = avatar;
@@ -969,21 +1015,6 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     }
 
     avatar.userData.isSelected = isSelected;
-
-    if (avatar.userData.pedestal) {
-      avatar.userData.pedestal.material.emissiveIntensity = isSelected ? 0.38 : 0.14;
-    }
-    if (avatar.userData.halo) {
-      avatar.userData.halo.material.opacity = isSelected ? 1 : 0.78;
-      avatar.userData.halo.scale.setScalar(isSelected ? 1.12 : 1);
-    }
-
-    const selectionMaterials = avatar.userData.selectionMaterials || [];
-    selectionMaterials.forEach((material) => {
-      material.emissiveIntensity = isSelected
-        ? SELECTED_AVATAR_EMISSIVE_INTENSITY
-        : DEFAULT_AVATAR_EMISSIVE_INTENSITY;
-    });
   }
 
   function refreshSelectionStyles(state, force = false) {
@@ -1156,6 +1187,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     );
   }
 
+  function selectAvatar(state, avatar) {
+    const containerId = avatar?.userData?.listId ?? null;
+    setSelectedContainer(state, containerId);
+    dispatchSelectionEvent(state, containerId);
+  }
+
   function setSelectedContainer(state, containerId) {
     state.selectedContainerId = containerId ?? null;
     refreshSelectionStyles(state);
@@ -1165,6 +1202,138 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     const rect = state.host.getBoundingClientRect();
     state.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     state.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  function parseScenePayload(payloadJson) {
+    if (!payloadJson) {
+      return { ...DEFAULT_SCENE_PAYLOAD };
+    }
+
+    try {
+      return {
+        ...DEFAULT_SCENE_PAYLOAD,
+        ...JSON.parse(payloadJson),
+      };
+    } catch (_) {
+      return { ...DEFAULT_SCENE_PAYLOAD };
+    }
+  }
+
+  function getAvatarByContainerId(state, containerId) {
+    if (containerId === null || containerId === undefined) {
+      return null;
+    }
+
+    return state.avatars.find((avatar) => avatar.userData.listId === containerId) || null;
+  }
+
+  function getAvatarFocusPoint(avatar, target = new THREE.Vector3()) {
+    avatar.getWorldPosition(target);
+    target.y += CAMERA_FOCUS_TARGET_HEIGHT;
+    return target;
+  }
+
+  function copyControlsTargetOrDefault(state, target) {
+    if (state.controls) {
+      target.copy(state.controls.target);
+      return target;
+    }
+
+    return setVector3(target, DEFAULT_CAMERA_TARGET);
+  }
+
+  function updateCameraLookTarget(state, target, delta) {
+    if (state.controls) {
+      dampVector3(state.controls.target, target, delta, CAMERA_FOCUS_SMOOTHING);
+      return;
+    }
+
+    state.camera.lookAt(target);
+  }
+
+  function applyDefaultFreeCameraDrift(state) {
+    state.camera.position.x += ((state.pointer.x * 1.1) - state.camera.position.x) * 0.035;
+    state.camera.position.y += ((DEFAULT_CAMERA_POSITION.y + state.pointer.y * 0.9) - state.camera.position.y) * 0.035;
+    state.camera.lookAt(
+      DEFAULT_CAMERA_TARGET.x,
+      DEFAULT_CAMERA_TARGET.y,
+      DEFAULT_CAMERA_TARGET.z
+    );
+  }
+
+  function setFocusControlsLocked(state, locked) {
+    if (!state.controls) {
+      return;
+    }
+
+    state.controls.enableRotate = !locked;
+    state.controls.enableZoom = !locked;
+  }
+
+  function updateCameraFocus(state, delta) {
+    const focus = state.cameraFocus;
+    const selectedAvatar = getAvatarByContainerId(state, state.selectedContainerId);
+
+    if (selectedAvatar) {
+      if (!focus.isActive) {
+        focus.restorePosition.copy(state.camera.position);
+        copyControlsTargetOrDefault(state, focus.restoreTarget);
+      }
+
+      if (!focus.isActive || focus.selectedAvatarId !== selectedAvatar.userData.listId) {
+        getAvatarFocusPoint(selectedAvatar, TEMP_CAMERA_TARGET);
+        TEMP_CAMERA_OFFSET.set(
+          state.camera.position.x - TEMP_CAMERA_TARGET.x,
+          0,
+          state.camera.position.z - TEMP_CAMERA_TARGET.z
+        );
+
+        if (TEMP_CAMERA_OFFSET.lengthSq() <= 0.0001) {
+          TEMP_CAMERA_OFFSET.set(0, 0, 1);
+        }
+
+        TEMP_CAMERA_OFFSET.normalize().multiplyScalar(CAMERA_FOCUS_DISTANCE);
+        focus.offset.set(
+          TEMP_CAMERA_OFFSET.x,
+          CAMERA_FOCUS_HEIGHT,
+          TEMP_CAMERA_OFFSET.z
+        );
+      }
+
+      focus.isActive = true;
+      focus.selectedAvatarId = selectedAvatar.userData.listId;
+      getAvatarFocusPoint(selectedAvatar, focus.target);
+      focus.position.copy(focus.target).add(focus.offset);
+      setFocusControlsLocked(state, true);
+      dampVector3(state.camera.position, focus.position, delta, CAMERA_FOCUS_SMOOTHING);
+      updateCameraLookTarget(state, focus.target, delta);
+      return;
+    }
+
+    if (!focus.isActive) {
+      setFocusControlsLocked(state, false);
+      return;
+    }
+
+    focus.selectedAvatarId = null;
+    dampVector3(state.camera.position, focus.restorePosition, delta, CAMERA_FOCUS_SMOOTHING);
+    updateCameraLookTarget(state, focus.restoreTarget, delta);
+
+    const isRestored = state.camera.position.distanceToSquared(focus.restorePosition) < 0.0008
+      && (!state.controls || state.controls.target.distanceToSquared(focus.restoreTarget) < 0.0008);
+
+    if (!isRestored) {
+      return;
+    }
+
+    focus.isActive = false;
+    setFocusControlsLocked(state, false);
+    state.camera.position.copy(focus.restorePosition);
+    if (state.controls) {
+      state.controls.target.copy(focus.restoreTarget);
+    } else {
+      state.camera.lookAt(focus.restoreTarget);
+    }
   }
 
   function animate(state) {
@@ -1183,12 +1352,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       }
     });
 
+    updateCameraFocus(state, delta);
+
     if (state.controls) {
       state.controls.update();
     } else {
-      state.camera.position.x += ((state.pointer.x * 1.1) - state.camera.position.x) * 0.035;
-      state.camera.position.y += ((1.8 + state.pointer.y * 0.9) - state.camera.position.y) * 0.035;
-      state.camera.lookAt(0, 1.6, 0);
+      applyDefaultFreeCameraDrift(state);
     }
 
     state.renderer.render(state.scene, state.camera);
@@ -1209,7 +1378,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
     scene.fog = new THREE.Fog(0x030712, 13, 34);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    camera.position.set(0, 1.8, 12.5);
+    setVector3(camera.position, DEFAULT_CAMERA_POSITION);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -1284,6 +1453,15 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       lastListsSignature: '',
       selectedContainerId: null,
       lastSelectedContainerId: undefined,
+      cameraFocus: {
+        isActive: false,
+        selectedAvatarId: null,
+        target: createDefaultCameraTarget(),
+        position: createDefaultCameraPosition(),
+        offset: new THREE.Vector3(0, CAMERA_FOCUS_HEIGHT, CAMERA_FOCUS_DISTANCE),
+        restorePosition: camera.position.clone(),
+        restoreTarget: controls ? controls.target.clone() : createDefaultCameraTarget(),
+      },
       interactionBlocked: false,
       showAvatarColliders: false,
       onPointerMove(event) {
@@ -1305,14 +1483,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         }
         updatePointerFromEvent(state, event);
         const avatar = pickAvatarRoot(state);
-        if (!avatar) {
-          setSelectedContainer(state, null);
-          dispatchSelectionEvent(state, null);
-          return;
-        }
-
-        setSelectedContainer(state, avatar.userData.listId);
-        dispatchSelectionEvent(state, avatar.userData.listId);
+        selectAvatar(state, avatar);
       },
       onKeyDown(event) {
         if ((event.key || '').toLowerCase() !== 'c' || event.repeat) {
@@ -1352,15 +1523,10 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
       return;
     }
 
-    let payload = { lists: [], selectedContainerId: null, isDarkMode: true };
-    try {
-      payload = JSON.parse(payloadJson || '{"lists":[],"selectedContainerId":null,"isDarkMode":true}');
-    } catch (_) {
-      payload = { lists: [], selectedContainerId: null, isDarkMode: true };
-    }
+    const payload = parseScenePayload(payloadJson);
 
-    applySceneTheme(state, payload.isDarkMode ?? true);
-    setSelectedContainer(state, payload.selectedContainerId ?? null);
+    applySceneTheme(state, payload.isDarkMode);
+    setSelectedContainer(state, payload.selectedContainerId);
     const lists = Array.isArray(payload.lists) ? payload.lists : [];
     const listsSignature = JSON.stringify(lists);
     if (listsSignature !== state.lastListsSignature) {

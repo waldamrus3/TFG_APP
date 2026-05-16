@@ -23,9 +23,6 @@ class TaskItem {
     required this.completed,
     required this.content,
     required this.reminderAt,
-    required this.posX,
-    required this.posY,
-    required this.posZ,
     required this.taskListId,
   });
 
@@ -35,9 +32,6 @@ class TaskItem {
   final bool completed;
   final String content;
   final DateTime? reminderAt;
-  final double posX;
-  final double posY;
-  final double posZ;
   final int taskListId;
 
   factory TaskItem.fromJson(Map<String, dynamic> json) {
@@ -50,9 +44,6 @@ class TaskItem {
       reminderAt: json["reminder_at"] == null
           ? null
           : DateTime.tryParse(json["reminder_at"] as String),
-      posX: (json["pos_x"] ?? 0).toDouble(),
-      posY: (json["pos_y"] ?? 0).toDouble(),
-      posZ: (json["pos_z"] ?? 0).toDouble(),
       taskListId: json["task_list_id"] as int? ?? 0,
     );
   }
@@ -60,9 +51,6 @@ class TaskItem {
   Map<String, dynamic> toJson() {
     return {
       "title": title,
-      "pos_x": posX,
-      "pos_y": posY,
-      "pos_z": posZ,
       "color_id": colorId,
       "completed": completed,
       "content": content,
