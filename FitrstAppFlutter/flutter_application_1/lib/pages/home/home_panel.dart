@@ -1,6 +1,34 @@
 part of '../home_pantalla.dart';
 
+/// Esta extensión reúne las funciones que construyen el panel principal
+/// de la pantalla Home.
+///
+/// Este panel es la parte de la interfaz que muestra información útil
+/// sobre los contenedores y su contenido.
+///
+/// Aquí se define:
+///
+/// - los mensajes de estado
+/// - los pequeños resúmenes visuales o "chips"
+/// - el panel con la información del contenedor seleccionado
+/// - la distribución para pantallas grandes y pequeñas
+///
+/// Separar esta lógica ayuda a que el archivo principal de Home
+/// sea más fácil de entender.
 extension _HomePanel on _HomePageState {
+  /// Crea un mensaje visual centrado dentro del panel.
+  ///
+  /// Se usa cuando no se puede mostrar el contenido normal
+  /// y en su lugar hay que informar al usuario de algo.
+  ///
+  /// Por ejemplo:
+  ///
+  /// - que hubo un error
+  /// - que todavía no hay contenedores
+  /// - que debe realizar una acción
+  ///
+  /// Además del texto, incluye un botón para que el usuario
+  /// pueda reaccionar directamente, como volver a intentar o crear algo.
   Widget _message({
     required IconData icon,
     required String title,
@@ -50,6 +78,15 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Crea un "chip" visual reutilizable.
+  ///
+  /// Un chip es una pequeña cápsula de información.
+  ///
+  /// En esta pantalla se usa para mostrar resúmenes rápidos,
+  /// como el número de contenedores o el nombre del contenedor seleccionado.
+  ///
+  /// Esta función actúa como una plantilla: recibe el contenido
+  /// y opcionalmente permite cambiar su color de fondo o de borde.
   Widget _chip(Widget child, {Color? color, Color? border}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -62,6 +99,16 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Construye la fila superior de chips informativos.
+  ///
+  /// Aquí se muestran pequeños resúmenes de la pantalla:
+  ///
+  /// - cuántos contenedores hay
+  /// - cuántos elementos hay en total
+  /// - qué contenedor está seleccionado, si existe uno
+  ///
+  /// Si hay un contenedor seleccionado, se añade también un chip especial
+  /// con su nombre, su icono y su color.
   Widget _topChips(TaskListItem? selected) {
     final selectedColor = selected == null
         ? null
@@ -106,6 +153,13 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Crea un chip de ayuda en la parte inferior de la pantalla.
+  ///
+  /// Su objetivo es orientar al usuario.
+  ///
+  /// Si existe un error, enseña ese error.
+  /// Si no hay error, muestra una pista sobre qué debe hacer:
+  /// seleccionar un avatar para abrir su contenedor.
   Widget _hintChip() {
     return _chip(
       Row(
@@ -122,15 +176,25 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Construye el panel principal donde se muestra el contenedor seleccionado.
+  ///
+  /// `compact` indica si estamos en una versión más pequeña del diseño,
+  /// pensada para pantallas reducidas.
+  ///
+  /// Además de dibujar el panel, esta función detecta interacción del usuario
+  /// con el ratón o el puntero.
+  ///
+  /// Eso se usa para marcar `_panelActive` y así bloquear ciertas interacciones
+  /// con la escena de fondo mientras el usuario está usando el panel.
   Widget _panel({required bool compact}) {
     final selected = _selectedList;
 
     return MouseRegion(
-      onEnter: (_) => setState(() => _panelActive = true),
-      onExit: (_) => setState(() => _panelActive = false),
+      onEnter: (_) => _updateState(() => _panelActive = true),
+      onExit: (_) => _updateState(() => _panelActive = false),
       child: Listener(
-        onPointerDown: (_) => setState(() => _panelActive = true),
-        onPointerCancel: (_) => setState(() => _panelActive = false),
+        onPointerDown: (_) => _updateState(() => _panelActive = true),
+        onPointerCancel: (_) => _updateState(() => _panelActive = false),
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
@@ -151,11 +215,27 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Decide qué contenido debe aparecer dentro del panel.
+  ///
+  /// Esta función no siempre muestra lo mismo.
+  /// Primero revisa en qué estado está la pantalla y, según eso,
+  /// enseña una cosa u otra.
+  ///
+  /// Los posibles estados principales son:
+  ///
+  /// - cargando datos
+  /// - error al cargar
+  /// - no hay contenedores
+  /// - no hay ningún contenedor seleccionado
+  /// - hay un contenedor seleccionado y se puede mostrar su contenido
   Widget _panelContent(TaskListItem? selected, bool compact) {
+    /// Mientras los datos se están cargando, se muestra un indicador visual
+    /// para que el usuario entienda que la app está trabajando.
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
 
+    /// Si ocurrió un error, se muestra un mensaje con un botón para reintentar.
     if (_error != null) {
       return _message(
         icon: Icons.error_outline,
@@ -166,6 +246,7 @@ extension _HomePanel on _HomePageState {
       );
     }
 
+    /// Si no hay ningún contenedor creado, se invita al usuario a crear uno.
     if (_lists.isEmpty) {
       return _message(
         icon: Icons.inbox_outlined,
@@ -176,6 +257,11 @@ extension _HomePanel on _HomePageState {
       );
     }
 
+    /// Si sí existen contenedores pero todavía no se ha elegido uno,
+    /// se muestra una ayuda visual explicando qué debe hacer el usuario.
+    ///
+    /// El mensaje cambia un poco entre vista compacta y vista de escritorio,
+    /// porque en móvil suele hablarse de "pulsa" y en escritorio de "haz clic".
     if (selected == null) {
       return Center(
         child: Padding(
@@ -208,6 +294,15 @@ extension _HomePanel on _HomePageState {
       );
     }
 
+    /// Si hay un contenedor seleccionado, aquí se muestra su contenido real.
+    ///
+    /// Esta parte enseña:
+    ///
+    /// - el icono y nombre del contenedor
+    /// - el tipo de contenedor
+    /// - cuántos elementos tiene
+    /// - botones para crear, editar o eliminar
+    /// - la lista de elementos guardados dentro
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -242,6 +337,7 @@ extension _HomePanel on _HomePageState {
           ],
         ),
         const SizedBox(height: 18),
+        /// Estos botones permiten actuar directamente sobre el contenedor actual.
         Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -273,6 +369,10 @@ extension _HomePanel on _HomePageState {
         const SizedBox(height: 18),
         Divider(color: _border),
         const SizedBox(height: 18),
+        /// Si el contenedor no tiene elementos, se informa de ello.
+        ///
+        /// Si sí tiene contenido, se crea una lista desplazable
+        /// con una tarjeta por cada elemento.
         Expanded(
           child: selected.tasks.isEmpty
               ? Center(
@@ -291,6 +391,12 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Crea el botón para cambiar entre modo claro y modo oscuro.
+  ///
+  /// El botón cambia tanto el icono como el texto según el tema actual,
+  /// para que el usuario sepa cuál es el modo que puede activar.
+  ///
+  /// Al pulsarlo, llama a `toggleTheme` del controlador de tema.
   Widget _themeButton() {
     final authTheme = AuthThemeScope.of(context);
 
@@ -324,6 +430,14 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Construye la distribución de la pantalla para escritorio.
+  ///
+  /// En pantallas anchas se aprovecha mejor el espacio:
+  ///
+  /// - a la izquierda se quedan los chips y la pista inferior
+  /// - a la derecha aparece el panel del contenedor seleccionado
+  ///
+  /// Si no hay nada seleccionado, la zona derecha simplemente no se muestra.
   Widget _desktop(BoxConstraints constraints, TaskListItem? selected) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -352,6 +466,13 @@ extension _HomePanel on _HomePageState {
     );
   }
 
+  /// Construye la distribución compacta, pensada para pantallas pequeñas.
+  ///
+  /// En este caso los elementos se colocan en vertical
+  /// porque no hay tanto ancho disponible.
+  ///
+  /// El panel aparece en la parte inferior y ocupa una parte
+  /// de la altura total de la pantalla.
   Widget _compact(BoxConstraints constraints, TaskListItem? selected) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

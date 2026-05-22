@@ -10,6 +10,13 @@ import '../services/auth_service.dart';
 import 'home_pantalla.dart';
 import 'registro_pantalla.dart';
 
+/// `LoginPage` es la pantalla de inicio de sesión.
+///
+/// Esta es la puerta de entrada para usuarios que todavía no han accedido
+/// a la aplicación.
+///
+/// Se usa un `StatefulWidget` porque la pantalla cambia mientras el usuario
+/// escribe, mientras se está enviando el formulario y cuando aparece un error.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -17,16 +24,66 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
+/// Esta clase guarda el estado dinámico de la pantalla de login.
+///
+/// Aquí se controla todo lo que puede cambiar mientras el usuario
+/// interactúa con el formulario, por ejemplo:
+///
+/// - el texto escrito en los campos
+/// - si la contraseña se ve o está oculta
+/// - si el login está cargando
+/// - si debe mostrarse un error
 class _LoginPageState extends State<LoginPage> {
+  /// Servicio que se encarga de hablar con la API de autenticación.
+  ///
+  /// Gracias a este objeto, la pantalla puede enviar el usuario
+  /// y la contraseña al servidor para comprobar si son correctos.
   final AuthService _authService = AuthService();
+
+  /// Controlador del campo de nombre de usuario.
+  ///
+  /// Permite leer y manejar el texto que escribe el usuario.
   final TextEditingController userController = TextEditingController();
+
+  /// Controlador del campo de contraseña.
+  ///
+  /// Igual que el anterior, sirve para acceder al texto del campo.
   final TextEditingController passController = TextEditingController();
+
+  /// Nodo de foco del campo de contraseña.
+  ///
+  /// Se usa para mover el cursor automáticamente a ese campo
+  /// cuando haga falta.
   final FocusNode passwordFocusNode = FocusNode();
 
+  /// Indica si el formulario está enviándose.
+  ///
+  /// Mientras sea `true`, la pantalla puede desactivar botones
+  /// y mostrar un indicador de carga.
   bool isLoading = false;
+
+  /// Controla si la contraseña se muestra oculta o visible.
+  ///
+  /// Cuando es `true`, la contraseña aparece tapada con puntos
+  /// u otros símbolos.
   bool obscurePassword = true;
+
+  /// Guarda un posible mensaje de error.
+  ///
+  /// Si el login falla, aquí se almacena el texto
+  /// para mostrárselo al usuario.
   String? errorMessage;
 
+  /// Gestiona lo que ocurre al pulsar la tecla Enter.
+  ///
+  /// Esta función mejora la experiencia de uso con teclado.
+  ///
+  /// Hace varias comprobaciones:
+  ///
+  /// - si ya se está cargando, no hace nada
+  /// - si el usuario está vacío, no continúa
+  /// - si falta la contraseña, mueve el foco a ese campo
+  /// - si todo está correcto, llama a `login()`
   void _handleEnterSubmit() {
     if (isLoading) return;
 
@@ -42,6 +99,21 @@ class _LoginPageState extends State<LoginPage> {
     login();
   }
 
+  /// Intenta iniciar sesión con los datos escritos por el usuario.
+  ///
+  /// Flujo general:
+  ///
+  /// 1. Oculta el teclado.
+  /// 2. Activa el estado de carga.
+  /// 3. Limpia errores anteriores.
+  /// 4. Envía usuario y contraseña a la API.
+  /// 5. Si la respuesta es correcta, guarda el token.
+  /// 6. Lleva al usuario a la pantalla Home.
+  /// 7. Si falla, muestra el error.
+  /// 8. Al final, desactiva el estado de carga.
+  ///
+  /// `mounted` se comprueba para evitar actualizar la pantalla
+  /// si ya no existe.
   Future<void> login() async {
     FocusScope.of(context).unfocus();
 
@@ -79,6 +151,10 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  /// Libera los recursos que ya no hacen falta cuando la pantalla se destruye.
+  ///
+  /// Esto es importante para evitar fugas de memoria y mantener
+  /// la aplicación limpia internamente.
   @override
   void dispose() {
     userController.dispose();
@@ -87,6 +163,13 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  /// Construye toda la interfaz visual de la pantalla de login.
+  ///
+  /// Aquí se crea el formulario completo usando componentes compartidos
+  /// del sistema visual de autenticación.
+  ///
+  /// También se conecta la tecla Enter para que el usuario pueda
+  /// enviar el formulario sin tocar el botón.
   @override
   Widget build(BuildContext context) {
     final authThemeController = AuthThemeScope.of(context);
@@ -104,6 +187,7 @@ class _LoginPageState extends State<LoginPage> {
         isDarkMode: isDarkMode,
         onToggleTheme: authThemeController.toggleTheme,
         blockThemeToggle: isLoading,
+        /// Contenido principal del formulario de acceso.
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -130,6 +214,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             const SizedBox(height: 28),
+            /// Campo para escribir el nombre de usuario.
             AuthInput(
               controller: userController,
               hint: 'Nombre de usuario',
@@ -140,6 +225,7 @@ class _LoginPageState extends State<LoginPage> {
               onSubmitted: (_) => _handleEnterSubmit(),
             ),
             const SizedBox(height: 16),
+            /// Campo para escribir la contraseña.
             AuthInput(
               controller: passController,
               focusNode: passwordFocusNode,
@@ -170,6 +256,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ),
+            /// Si hubo un error, se muestra aquí en una caja destacada.
             if (errorMessage != null) ...[
               const SizedBox(height: 16),
               AuthMessageBox(
@@ -179,6 +266,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ],
             const SizedBox(height: 24),
+            /// Botón principal para intentar iniciar sesión.
             AuthPrimaryButton(
               palette: palette,
               label: 'Entrar ahora',
@@ -188,6 +276,7 @@ class _LoginPageState extends State<LoginPage> {
             const SizedBox(height: 22),
             _buildDivider(palette),
             const SizedBox(height: 20),
+            /// Botón secundario para ir a la pantalla de registro.
             _buildRegisterButton(palette),
           ],
         ),
@@ -195,6 +284,13 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// Construye el bloque visual del logo superior.
+  ///
+  /// Este logo ayuda a dar identidad a la pantalla y a hacerla
+  /// más agradable visualmente.
+  ///
+  /// Si la imagen no se puede cargar, se muestra un icono alternativo
+  /// para que la interfaz no quede vacía.
   Widget _buildLogo(AuthPalette palette) {
     return Container(
       width: 118,
@@ -245,6 +341,10 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// Crea una línea divisoria con una "o" en el centro.
+  ///
+  /// Se usa para separar visualmente el botón principal
+  /// de la acción secundaria de registro.
   Widget _buildDivider(AuthPalette palette) {
     return Row(
       children: [
@@ -274,6 +374,12 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  /// Construye el botón que lleva a la pantalla de registro.
+  ///
+  /// Se desactiva mientras el login está cargando para evitar
+  /// acciones dobles o cambios de pantalla en mitad del proceso.
+  ///
+  /// Cuando el usuario lo pulsa, se abre `RegistroPage`.
   Widget _buildRegisterButton(AuthPalette palette) {
     return SizedBox(
       width: double.infinity,

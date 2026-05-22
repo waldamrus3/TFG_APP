@@ -1,6 +1,30 @@
 part of '../home_pantalla.dart';
 
+/// Esta extensión agrupa todas las funciones relacionadas con ventanas emergentes
+/// y formularios de la pantalla Home.
+///
+/// Aquí vive el código que permite:
+///
+/// - crear y editar contenedores
+/// - crear y editar tareas, notas y recordatorios
+/// - mostrar mensajes de confirmación
+/// - construir campos de formulario con el mismo estilo visual
+///
+/// Separar esta parte en un archivo propio hace que la pantalla principal
+/// sea más fácil de mantener y más sencilla de leer.
 extension _HomeDialogs on _HomePageState {
+  /// Crea el estilo visual base de un campo de formulario.
+  ///
+  /// Un `InputDecoration` define cómo se ve un campo de texto o un selector:
+  ///
+  /// - el texto de ayuda
+  /// - el icono que aparece al inicio
+  /// - el color de fondo
+  /// - el borde normal
+  /// - el borde cuando el usuario selecciona el campo
+  ///
+  /// Esta función se usa para que todos los campos de los diálogos
+  /// tengan una apariencia consistente.
   InputDecoration _input(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
@@ -19,6 +43,16 @@ extension _HomeDialogs on _HomePageState {
     );
   }
 
+  /// Muestra un pequeño título encima de un campo del formulario.
+  ///
+  /// Sirve para indicar claramente qué dato debe escribir o elegir
+  /// el usuario en la parte que viene justo debajo.
+  ///
+  /// Por ejemplo:
+  ///
+  /// - "Nombre del contenedor"
+  /// - "Tipo de contenedor"
+  /// - "Fecha y hora"
   Widget _label(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -32,6 +66,25 @@ extension _HomeDialogs on _HomePageState {
     );
   }
 
+  /// Construye la estructura base de un diálogo de edición.
+  ///
+  /// Esta función actúa como una plantilla reutilizable.
+  ///
+  /// En vez de crear desde cero cada ventana emergente, aquí se define
+  /// una estructura común con:
+  ///
+  /// - icono superior
+  /// - título
+  /// - subtítulo
+  /// - contenido variable
+  /// - botón de guardar
+  /// - botón de cancelar
+  ///
+  /// Los datos concretos cambian según el caso, pero la forma general
+  /// de la ventana se mantiene igual.
+  ///
+  /// `saving` sirve para desactivar botones mientras se están guardando
+  /// los datos, evitando pulsaciones repetidas.
   Widget _editor({
     required IconData icon,
     required String title,
@@ -147,6 +200,24 @@ extension _HomeDialogs on _HomePageState {
     );
   }
 
+  /// Abre el diálogo para crear o editar un contenedor.
+  ///
+  /// Un contenedor es la estructura principal que agrupa elementos,
+  /// como listas de tareas, recordatorios o notas.
+  ///
+  /// Si `taskList` viene vacío (`null`), la ventana se usa para crear
+  /// un contenedor nuevo.
+  ///
+  /// Si `taskList` contiene datos, la ventana se usa para editar
+  /// un contenedor ya existente.
+  ///
+  /// Al principio se preparan los controladores y variables temporales
+  /// del formulario:
+  ///
+  /// - `name`: guarda el texto del nombre
+  /// - `type`: guarda el tipo de contenedor
+  /// - `colorId`: guarda el color elegido
+  /// - `saving`: indica si el guardado está en curso
   Future<void> _showListDialog({TaskListItem? taskList}) async {
     final name = TextEditingController(text: taskList?.name ?? '');
     var type = taskList?.containerType ?? 'task_list';
@@ -157,6 +228,16 @@ extension _HomeDialogs on _HomePageState {
       await _dialog<void>((dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            /// Guarda los datos escritos en el formulario del contenedor.
+            ///
+            /// Este bloque hace varias cosas:
+            ///
+            /// 1. Limpia espacios del nombre con `trim()`.
+            /// 2. Comprueba que el nombre no esté vacío.
+            /// 3. Activa el estado `saving` para bloquear la interfaz.
+            /// 4. Decide si debe crear o actualizar.
+            /// 5. Cierra el diálogo y recarga la lista principal.
+            /// 6. Si algo falla, muestra un aviso al usuario.
             Future<void> save() async {
               final text = name.text.trim();
 
@@ -193,6 +274,14 @@ extension _HomeDialogs on _HomePageState {
               }
             }
 
+            /// Aquí se monta visualmente la ventana del contenedor
+            /// usando la plantilla `_editor(...)`.
+            ///
+            /// Dentro se añaden los campos concretos que el usuario puede cambiar:
+            ///
+            /// - nombre
+            /// - tipo de contenedor
+            /// - color
             return _editor(
               icon: taskList == null ? Icons.add_box_outlined : Icons.edit_outlined,
               title: taskList == null ? 'Nuevo contenedor' : 'Editar contenedor',
@@ -211,7 +300,7 @@ extension _HomeDialogs on _HomePageState {
                 const SizedBox(height: 18),
                 _label('Tipo de contenedor'),
                 DropdownButtonFormField<String>(
-                  value: type,
+                  initialValue: type,
                   dropdownColor: _surface2,
                   decoration: _input('Selecciona un tipo', Icons.widgets_outlined),
                   items: const [
@@ -228,6 +317,12 @@ extension _HomeDialogs on _HomePageState {
                       child: Text('Bloc de notas'),
                     ),
                   ],
+                  /// Si el formulario está guardando, el selector se desactiva.
+                  ///
+                  /// Además, cuando estamos editando un contenedor existente,
+                  /// el tipo también queda bloqueado.
+                  ///
+                  /// Esto evita cambios delicados en la estructura del contenedor.
                   onChanged: saving || taskList != null
                       ? null
                       : (v) => setDialogState(() => type = v ?? type),
@@ -235,7 +330,7 @@ extension _HomeDialogs on _HomePageState {
                 const SizedBox(height: 18),
                 _label('Color del contenedor'),
                 DropdownButtonFormField<int>(
-                  value: colorId,
+                  initialValue: colorId,
                   dropdownColor: _surface2,
                   decoration: _input('Elige un color', Icons.palette_outlined),
                   items: _colors.map((color) {
@@ -250,6 +345,8 @@ extension _HomeDialogs on _HomePageState {
                       ),
                     );
                   }).toList(),
+                  /// Cuando el usuario elige otro color, se actualiza el valor
+                  /// temporal del formulario sin cerrar la ventana.
                   onChanged: saving
                       ? null
                       : (v) => setDialogState(() => colorId = v ?? colorId),
@@ -264,6 +361,22 @@ extension _HomeDialogs on _HomePageState {
     }
   }
 
+  /// Abre el diálogo para crear o editar un elemento dentro de un contenedor.
+  ///
+  /// Ese elemento puede ser:
+  ///
+  /// - una tarea
+  /// - un recordatorio
+  /// - una nota
+  ///
+  /// Igual que en `_showListDialog(...)`, el comportamiento depende de si
+  /// `task` tiene datos o no:
+  ///
+  /// - si `task` es `null`, se crea un elemento nuevo
+  /// - si `task` existe, se edita uno ya guardado
+  ///
+  /// También se preparan variables temporales para controlar el formulario
+  /// mientras la ventana está abierta.
   Future<void> _showTaskDialog({
     required int initialTaskListId,
     TaskItem? task,
@@ -280,11 +393,30 @@ extension _HomeDialogs on _HomePageState {
       await _dialog<void>((dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
+            /// Se obtiene el contenedor al que pertenece el elemento.
+            ///
+            /// A partir de ahí también se calcula:
+            ///
+            /// - el tipo de contenido
+            /// - el color principal
+            /// - el color de acento que se usará en la ventana
             final list = _findListById(listId);
             final type = list?.containerType ?? 'task_list';
             final colorId = list?.colorId ?? task?.colorId ?? 2;
             final accent = _colorById(colorId);
 
+            /// Guarda los datos del elemento actual.
+            ///
+            /// Antes de guardar, valida que el contenido tenga sentido.
+            ///
+            /// Por ejemplo:
+            ///
+            /// - una tarea necesita título
+            /// - un recordatorio necesita título y fecha
+            /// - una nota necesita texto
+            ///
+            /// Si todo está bien, decide si crea o actualiza en la API.
+            /// Después cierra la ventana y recarga los datos de la pantalla.
             Future<void> save() async {
               if (list == null) {
                 _snack('No se pudo identificar el contenedor');
@@ -350,6 +482,13 @@ extension _HomeDialogs on _HomePageState {
               }
             }
 
+            /// Aquí se construye el contenido visual del diálogo del elemento.
+            ///
+            /// Lo interesante es que el formulario cambia según el tipo:
+            ///
+            /// - las notas muestran un cuadro grande de texto
+            /// - los recordatorios muestran selector de fecha y hora
+            /// - las tareas muestran un interruptor para marcar si están hechas
             return _editor(
               icon: task == null ? _typeIcon(type) : Icons.edit_note_rounded,
               title: task == null ? 'Nuevo ${_itemLabel(type)}' : 'Editar ${_itemLabel(type)}',
@@ -405,6 +544,7 @@ extension _HomeDialogs on _HomePageState {
                   ),
                   const SizedBox(height: 18),
                 ],
+                /// Solo las tareas normales tienen un interruptor de completado.
                 if (type == 'task_list')
                   SwitchListTile(
                     value: completed,
@@ -431,6 +571,16 @@ extension _HomeDialogs on _HomePageState {
     }
   }
 
+  /// Muestra una pequeña tarjeta informativa sobre el contenedor actual.
+  ///
+  /// Esta parte aparece dentro del diálogo del elemento para recordar
+  /// al usuario en qué contenedor está trabajando.
+  ///
+  /// Se enseña:
+  ///
+  /// - un icono del tipo de contenedor
+  /// - el nombre del contenedor
+  /// - un color de acento relacionado con ese contenedor
   Widget _containerInfo(TaskListItem? list, String type, Color accent) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -457,6 +607,15 @@ extension _HomeDialogs on _HomePageState {
     );
   }
 
+  /// Crea una fila pulsable para elegir una fecha y una hora.
+  ///
+  /// Visualmente parece un campo, pero al pulsarlo no se escribe texto:
+  /// se abre el selector de fecha y hora.
+  ///
+  /// Si ya existe una fecha, se muestra formateada.
+  /// Si no existe, aparece el texto "Sin fecha seleccionada".
+  ///
+  /// `saving` sirve para desactivar esta opción mientras se está guardando.
   Widget _datePickerTile({
     required DateTime? reminderAt,
     required bool saving,
@@ -488,6 +647,17 @@ extension _HomeDialogs on _HomePageState {
     );
   }
 
+  /// Muestra una ventana de confirmación antes de eliminar algo.
+  ///
+  /// Este tipo de diálogo se usa para evitar borrados accidentales.
+  ///
+  /// Devuelve:
+  ///
+  /// - `true` si el usuario confirma
+  /// - `false` si cancela o cierra la ventana
+  ///
+  /// Así, la pantalla principal puede decidir si continúa con la eliminación
+  /// o si debe detenerse.
   Future<bool> _confirm(String title, String body) async {
     final result = await showDialog<bool>(
       context: context,
