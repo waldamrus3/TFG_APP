@@ -122,7 +122,6 @@ extension _HomePanel on _HomePageState {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.account_tree_outlined, color: Colors.blue),
               const SizedBox(width: 10),
               Text(
                 '${_lists.length} contenedores',

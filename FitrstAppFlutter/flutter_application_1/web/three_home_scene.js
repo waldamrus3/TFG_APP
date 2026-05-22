@@ -154,8 +154,12 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
   }
 
   function colorFromList(list) {
-    return colorFromHex(list.colorHex)
-      || (list.colorId ? colorFromId(list.colorId) : colorFromName(list.color));
+    const resolvedHexColor = colorFromHex(list.colorHex);
+    if (resolvedHexColor !== null) {
+      return resolvedHexColor;
+    }
+
+    return list.colorId ? colorFromId(list.colorId) : colorFromName(list.color);
   }
 
   function createLabelSprite(title) {
