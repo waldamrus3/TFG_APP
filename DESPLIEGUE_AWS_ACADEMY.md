@@ -203,15 +203,20 @@ pip install -r requirements.txt
 En `/home/ubuntu/API_TFG_Py3.12.10/.env`:
 
 ```env
+APP_ENV=production
 SECRET_KEY=pon_aqui_un_secreto_largo_y_unico
 DATABASE_URL=sqlite:///./app.db
 ACCESS_TOKEN_EXPIRE_MINUTES=30
+BACKEND_CORS_ORIGINS=https://main.xxxxx.amplifyapp.com
+ALLOW_ALL_CORS_ORIGINS=false
 ```
 
 Notas:
 
 - `SECRET_KEY` no debe quedarse en `change-me`
 - para una primera versión, `SQLite` es suficiente
+
+- `BACKEND_CORS_ORIGINS` debe apuntar al dominio real de Amplify
 
 ### 6.7. Arrancar FastAPI manualmente
 
@@ -357,31 +362,23 @@ class ApiConfig {
 
 Archivo:
 
-- `API_TFG_Py3.12.10/app/main.py`
+- `API_TFG_Py3.12.10/.env`
 
-Ahora mismo el proyecto usa:
+La API ya queda preparada para leer CORS desde variables de entorno, asi que no
+hace falta editar `app/main.py` para cada despliegue.
 
-```python
-allow_origins=["*"]
+Configuracion recomendada en produccion:
+
+```env
+APP_ENV=production
+BACKEND_CORS_ORIGINS=https://main.xxxxx.amplifyapp.com
+ALLOW_ALL_CORS_ORIGINS=false
 ```
 
-Eso puede ser aceptable para pruebas, pero para publicar es mejor permitir solo el dominio de Amplify.
+En desarrollo local puedes dejar `BACKEND_CORS_ORIGINS` vacio, porque la API
+acepta automaticamente origenes `localhost` y `127.0.0.1` con cualquier puerto.
 
-Ejemplo recomendado:
-
-```python
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "https://main.xxxxx.amplifyapp.com",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-```
-
-Si cambias esto, reinicia el servicio:
+Si cambias el `.env`, reinicia el servicio:
 
 ```bash
 sudo systemctl restart fastapi-tfg
