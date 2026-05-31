@@ -342,6 +342,7 @@ class _HomePageState extends State<HomePage> {
           ),
           /// `Stack` permite colocar varias capas una encima de otra.
           body: Stack(
+            fit: StackFit.expand,
             children: [
               /// Escena 3D de fondo con los avatares o contenedores visuales.
               Positioned.fill(
@@ -383,7 +384,7 @@ class _HomePageState extends State<HomePage> {
                   /// Si hay mucho ancho, usa el diseño de escritorio.
                   ///
                   /// Si no, usa el diseño compacto para móvil o pantallas pequeñas.
-                  child: constraints.maxWidth >= 1100
+                  child: constraints.maxWidth >= 1220
                       ? _desktop(constraints, selected)
                       : _compact(constraints, selected),
                 ),

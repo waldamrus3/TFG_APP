@@ -436,8 +436,14 @@ extension _HomePanel on _HomePageState {
   /// - a la izquierda se quedan los chips y la pista inferior
   /// - a la derecha aparece el panel del contenedor seleccionado
   ///
-  /// Si no hay nada seleccionado, la zona derecha simplemente no se muestra.
+  /// Si no hay nada seleccionado, no se muestra el panel.
   Widget _desktop(BoxConstraints constraints, TaskListItem? selected) {
+    final panelWidth = constraints.maxWidth >= 1460
+        ? 430.0
+        : constraints.maxWidth >= 1320
+            ? 390.0
+            : 360.0;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -457,7 +463,7 @@ extension _HomePanel on _HomePageState {
         if (selected != null) ...[
           const SizedBox(width: 24),
           SizedBox(
-            width: constraints.maxWidth >= 1400 ? 430 : 380,
+            width: panelWidth,
             child: _panel(compact: false),
           ),
         ],
@@ -470,19 +476,31 @@ extension _HomePanel on _HomePageState {
   /// En este caso los elementos se colocan en vertical
   /// porque no hay tanto ancho disponible.
   ///
-  /// El panel aparece en la parte inferior y ocupa una parte
-  /// de la altura total de la pantalla.
+  /// El panel aparece en la parte inferior solo cuando hay un contenedor
+  /// seleccionado.
   Widget _compact(BoxConstraints constraints, TaskListItem? selected) {
+    final maxPanelHeight = (constraints.maxHeight - 110).clamp(
+      220.0,
+      double.infinity,
+    );
+    final desiredPanelHeight = constraints.maxHeight * 0.52;
+    final panelHeight = desiredPanelHeight.clamp(220.0, maxPanelHeight);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _topChips(null),
-        const Spacer(),
+        _topChips(selected),
+        const SizedBox(height: 16),
         if (selected != null)
-          SizedBox(
-            height: constraints.maxHeight * 0.48,
-            width: double.infinity,
-            child: _panel(compact: true),
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(
+                height: panelHeight,
+                width: double.infinity,
+                child: _panel(compact: true),
+              ),
+            ),
           ),
       ],
     );

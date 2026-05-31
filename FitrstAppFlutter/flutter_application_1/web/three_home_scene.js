@@ -1489,14 +1489,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
         const avatar = pickAvatarRoot(state);
         selectAvatar(state, avatar);
       },
-      onKeyDown(event) {
-        if ((event.key || '').toLowerCase() !== 'c' || event.repeat) {
-          return;
-        }
+      // onKeyDown(event) {
+      //   if ((event.key || '').toLowerCase() !== 'c' || event.repeat) {
+      //     return;
+      //   }
 
-        state.showAvatarColliders = !state.showAvatarColliders;
-        updateAvatarColliderVisibility(state);
-      },
+      //   state.showAvatarColliders = !state.showAvatarColliders;
+      //   updateAvatarColliderVisibility(state);
+      // },
     };
 
     applySceneTheme(state, true);
