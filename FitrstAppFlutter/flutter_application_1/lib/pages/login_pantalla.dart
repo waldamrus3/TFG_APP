@@ -194,7 +194,7 @@ class _LoginPageState extends State<LoginPage> {
             _buildLogo(palette),
             const SizedBox(height: 22),
             Text(
-              'Bienvenido de nuevo',
+              'Bienvenid@ de nuevo',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 31,
@@ -229,7 +229,7 @@ class _LoginPageState extends State<LoginPage> {
             AuthInput(
               controller: passController,
               focusNode: passwordFocusNode,
-              hint: 'Contrasena',
+              hint: 'Contraseña',
               icon: Icons.lock_outline_rounded,
               palette: palette,
               enabled: !isLoading,

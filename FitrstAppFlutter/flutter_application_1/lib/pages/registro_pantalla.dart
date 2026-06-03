@@ -196,7 +196,7 @@ class _RegistroPageState extends State<RegistroPage> {
           /// Campo para escribir el correo electrónico.
           AuthInput(
             controller: emailController,
-            hint: 'Correo electronico',
+            hint: 'Correo electrónico',
             icon: Icons.email_outlined,
             palette: palette,
             enabled: !isLoading,
@@ -207,7 +207,7 @@ class _RegistroPageState extends State<RegistroPage> {
           /// Campo para escribir la contraseña.
           AuthInput(
             controller: passController,
-            hint: 'Contrasena',
+            hint: 'Contraseña',
             icon: Icons.lock_outline_rounded,
             palette: palette,
             enabled: !isLoading,
@@ -372,7 +372,7 @@ class _RegistroPageState extends State<RegistroPage> {
             ),
             children: [
               TextSpan(
-                text: 'Inicia sesion',
+                text: 'Inicia sesión',
                 style: TextStyle(
                   color: palette.primary,
                   fontWeight: FontWeight.w800,

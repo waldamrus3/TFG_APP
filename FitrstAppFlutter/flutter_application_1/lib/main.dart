@@ -46,7 +46,7 @@ class _MyAppState extends State<MyApp> {
     return AuthThemeScope(
       controller: _authThemeController,
       child: MaterialApp(
-        title: "Mi App",
+        title: "TFG Tareitas",
         home: FutureBuilder(
           future: checkLogin(),
           builder: (context, snapshot) {
